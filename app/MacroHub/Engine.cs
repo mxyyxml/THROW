@@ -141,7 +141,7 @@ public sealed class Engine
             Log(LogLevel.Error, $"{e.GetType().Name}: {e.Message}");
             if (_state != RunState.Stopped) SetState(RunState.Stopped, LogLevel.Error, "Stopped because of an error.");
         }
-        finally { ReleaseAll(); Screen.ReleaseThreadCache(); }
+        finally { ReleaseAll(); }
     }
 
     // ------------------------------------------------------------ API for macros

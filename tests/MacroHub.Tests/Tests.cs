@@ -221,25 +221,6 @@ public class ScreenTests
     }
 
     [Fact]
-    public void Fast_pixel_read_matches_full_capture_and_is_faster()
-    {
-        try
-        {
-            Assert.Equal(Screen.Capture(5, 5, 1, 1, new int[1])[0] & 0xFFFFFF, Screen.Pixel(5, 5));
-            const int n = 300;
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            for (int i = 0; i < n; i++) Screen.Capture(5, 5, 1, 1, new int[1]);   // the old way: new GDI objects per read
-            double old = sw.Elapsed.TotalMilliseconds / n;
-            sw.Restart();
-            for (int i = 0; i < n; i++) Screen.Pixel(5, 5);
-            double fast = sw.Elapsed.TotalMilliseconds / n;
-            Console.WriteLine($"pixel read: old {old:0.000} ms, cached {fast:0.000} ms");
-            Assert.True(fast < old, $"cached {fast:0.000} ms vs old {old:0.000} ms");
-        }
-        finally { Screen.ReleaseThreadCache(); }
-    }
-
-    [Fact]
     public void Colour_tolerance()
     {
         Assert.True(Screen.Match(0x20C040, 0x28B848, 10));

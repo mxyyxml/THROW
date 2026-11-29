@@ -487,7 +487,8 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         while (sw.ElapsedMilliseconds < timeout)
         {
             e.CheckState();
-            if (MeterVisible(e) || (HasFrame(e) && FrameVisible(e))) goneSince = -1;
+            var (green, frameOk) = ReadMeter(e);
+            if (green || (HasFrame(e) && frameOk)) goneSince = -1;
             else if (goneSince < 0) goneSince = sw.ElapsedMilliseconds;
             else if (sw.ElapsedMilliseconds - goneSince > 250) return true;
             Thread.Sleep(10);
@@ -584,11 +585,19 @@ public sealed class ThrowFoodForAnimals : IGameMacro
 
     static bool HasFrame(Engine e) => e.Cfg.Str("FrameColor") != "";
 
-    static bool FrameVisible(Engine e)
+    /// Green point and (if calibrated) frame point in ONE screen capture: every capture costs about one display
+    /// refresh (~17 ms measured in CI), so reading them separately halved the meter check rate.
+    /// Frame is true when no frame is calibrated.
+    static (bool Green, bool Frame) ReadMeter(Engine e)
     {
         var c = e.Cfg;
-        return Screen.Match(Screen.Pixel(int.Parse(c.Str("FrameX")), int.Parse(c.Str("FrameY"))),
-            Screen.ParseColor(c.Str("FrameColor")), c.Int("ColorVariation"));
+        int tol = c.Int("ColorVariation");
+        int gx = int.Parse(c.Str("PixelX")), gy = int.Parse(c.Str("PixelY")), gc = Screen.ParseColor(c.Str("PixelColor"));
+        if (c.Str("FrameColor") == "") return (Screen.Match(Screen.Pixel(gx, gy), gc, tol), true);
+        int fx = int.Parse(c.Str("FrameX")), fy = int.Parse(c.Str("FrameY")), fc = Screen.ParseColor(c.Str("FrameColor"));
+        int x0 = Math.Min(gx, fx), y0 = Math.Min(gy, fy), w = Math.Abs(gx - fx) + 1, h = Math.Abs(gy - fy) + 1;
+        var buf = Screen.Capture(x0, y0, w, h, Screen.Buffer(w * h));
+        return (Screen.Match(buf[(gy - y0) * w + gx - x0] & 0xFFFFFF, gc, tol), Screen.Match(buf[(fy - y0) * w + fx - x0] & 0xFFFFFF, fc, tol));
     }
 
     /// want=true: wait until the meter shows (green point visible, and the frame too if calibrated).
@@ -598,14 +607,13 @@ public sealed class ThrowFoodForAnimals : IGameMacro
     {
         var c = e.Cfg;
         int poll = c.Int("PixelPollMs");
-        bool frame = HasFrame(e);
         var sw = Stopwatch.StartNew();
         long nextSkip = skipEvery;
         while (sw.ElapsedMilliseconds < timeout)
         {
             e.CheckState();
-            bool green = MeterVisible(e);
-            if (want ? green && (!frame || FrameVisible(e)) : !green && (!frame || FrameVisible(e))) return true;
+            var (green, frameOk) = ReadMeter(e);
+            if (frameOk && green == want) return true;
             if (skipEvery > 0 && sw.ElapsedMilliseconds >= nextSkip)
             {
                 e.Tap(c.Str("ThrowKey"));

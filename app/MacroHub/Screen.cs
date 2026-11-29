@@ -7,33 +7,7 @@ static class Screen
 {
     static int[] _buf = Array.Empty<int>();
 
-    // One screen DC + 1x1 memory bitmap per thread, reused for every sample: creating and deleting three GDI
-    // objects per pixel was the main cost of meter polling. Released with ReleaseThreadCache().
-    [ThreadStatic] static IntPtr _tScreen, _tMem, _tBmp, _tOld;
-
-    public static int Pixel(int x, int y)
-    {
-        if (_tMem == IntPtr.Zero)
-        {
-            _tScreen = Native.GetDC(IntPtr.Zero);
-            _tMem = Native.CreateCompatibleDC(_tScreen);
-            _tBmp = Native.CreateCompatibleBitmap(_tScreen, 1, 1);
-            _tOld = Native.SelectObject(_tMem, _tBmp);
-        }
-        Native.BitBlt(_tMem, 0, 0, 1, 1, _tScreen, x, y, 0x00CC0020);   // SRCCOPY
-        uint bgr = Native.GetPixel(_tMem, 0, 0);                          // memory DC: fast, no compositor round trip
-        return (int)(((bgr & 0xFF) << 16) | (bgr & 0xFF00) | ((bgr >> 16) & 0xFF));
-    }
-
-    public static void ReleaseThreadCache()
-    {
-        if (_tMem == IntPtr.Zero) return;
-        Native.SelectObject(_tMem, _tOld);
-        Native.DeleteObject(_tBmp);
-        Native.DeleteDC(_tMem);
-        Native.ReleaseDC(IntPtr.Zero, _tScreen);
-        _tMem = _tScreen = _tBmp = _tOld = IntPtr.Zero;
-    }
+    public static int Pixel(int x, int y) => Capture(x, y, 1, 1, new int[1])[0] & 0xFFFFFF;
 
     /// Copies a screen rectangle into buf (row-major, w*h ints of 0xAARRGGBB).
     public static int[] Capture(int x, int y, int w, int h, int[] buf)
