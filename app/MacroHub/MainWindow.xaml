@@ -46,7 +46,7 @@
             <Border Grid.Column="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
                 <DockPanel Margin="12,8,12,14">
                     <StackPanel DockPanel.Dock="Bottom">
-                        <Border Style="{StaticResource Card}" Padding="12" x:Name="SideMacroCard">
+                        <Border Style="{StaticResource CardBox}" Padding="12" x:Name="SideMacroCard">
                             <StackPanel>
                                 <TextBlock Text="ACTIVE MACRO" Style="{StaticResource Caption}"/>
                                 <TextBlock x:Name="SideMacroName" Text="None" Margin="0,4,0,10" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
@@ -138,7 +138,7 @@
 
                                 <StackPanel Grid.Column="0">
                                     <!-- status / controls -->
-                                    <Border Style="{StaticResource Card}" Background="{DynamicResource HeroGradient}" Padding="22">
+                                    <Border Style="{StaticResource CardBox}" Background="{DynamicResource HeroGradient}" Padding="22">
                                         <StackPanel>
                                             <Grid>
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -184,7 +184,7 @@
                                     <WrapPanel x:Name="StatsPanel"/>
 
                                     <!-- chart -->
-                                    <Border Style="{StaticResource Card}" Margin="0,8,0,0">
+                                    <Border Style="{StaticResource CardBox}" Margin="0,8,0,0">
                                         <StackPanel>
                                             <TextBlock x:Name="ChartTitle" Style="{StaticResource Caption}"/>
                                             <Grid Height="96" Margin="0,12,0,0">
@@ -196,7 +196,7 @@
                                     </Border>
 
                                     <!-- recent -->
-                                    <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                                    <Border Style="{StaticResource CardBox}" Margin="0,16,0,0">
                                         <StackPanel>
                                             <Grid>
                                                 <TextBlock Text="RECENT ACTIVITY" Style="{StaticResource Caption}"/>
@@ -210,7 +210,7 @@
 
                                 <StackPanel Grid.Column="2">
                                     <!-- setup -->
-                                    <Border Style="{StaticResource Card}">
+                                    <Border Style="{StaticResource CardBox}">
                                         <StackPanel>
                                             <TextBlock Text="SETUP" Style="{StaticResource Caption}"/>
                                             <TextBlock x:Name="SetupProgressText" Style="{StaticResource MutedText}" Margin="0,6,0,6"/>
@@ -220,7 +220,7 @@
                                         </StackPanel>
                                     </Border>
                                     <!-- config summary -->
-                                    <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                                    <Border Style="{StaticResource CardBox}" Margin="0,16,0,0">
                                         <StackPanel>
                                             <Grid>
                                                 <TextBlock Text="CONFIGURATION" Style="{StaticResource Caption}"/>
@@ -246,7 +246,7 @@
                     <StackPanel Margin="32,26,32,10">
                         <TextBlock Text="Macro settings" Style="{StaticResource H1}"/>
                         <TextBlock x:Name="SettingsSubtitle" Style="{StaticResource MutedText}" Margin="0,4,0,16"/>
-                        <Border Style="{StaticResource Card}" Padding="14">
+                        <Border Style="{StaticResource CardBox}" Padding="14">
                             <WrapPanel>
                                 <TextBlock Text="Profile" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                 <ComboBox x:Name="ProfileCombo" Width="180" Margin="0,0,8,0" SelectionChanged="Profile_Changed"/>
@@ -318,7 +318,7 @@
                             </StackPanel>
                         </Grid>
                     </StackPanel>
-                    <Border Grid.Row="1" Style="{StaticResource Card}" Padding="8">
+                    <Border Grid.Row="1" Style="{StaticResource CardBox}" Padding="8">
                         <ListBox x:Name="LogListBox" Style="{StaticResource LogList}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate DataType="{x:Type local:LogEntry}">
@@ -397,7 +397,7 @@
                         </StackPanel>
                         <TextBlock Style="{StaticResource MutedText}" Margin="0,22,0,0" FontSize="14"
                                    Text="A macro library for Roblox games. MacroHub only sends normal keyboard and mouse input and reads the screen. It doesn't inject code, read game memory or change the Roblox client."/>
-                        <Border Style="{StaticResource Card}" Margin="0,22,0,0">
+                        <Border Style="{StaticResource CardBox}" Margin="0,22,0,0">
                             <StackPanel>
                                 <TextBlock Text="BUILD" Style="{StaticResource Caption}"/>
                                 <TextBlock x:Name="AboutBuild" Margin="0,8,0,0" FontFamily="Consolas" TextWrapping="Wrap"/>
@@ -405,7 +405,7 @@
                                 <TextBlock x:Name="AboutData" Margin="0,8,0,0" FontFamily="Consolas" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <Border Style="{StaticResource CardBox}" Margin="0,16,0,0">
                             <StackPanel>
                                 <TextBlock Text="CREDITS" Style="{StaticResource Caption}"/>
                                 <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
@@ -425,7 +425,7 @@
 
                 <!-- dialog -->
                 <Grid x:Name="DialogLayer" Visibility="Collapsed" Background="#99000000">
-                    <Border x:Name="DialogCard" Style="{StaticResource Card}" Width="420" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24">
+                    <Border x:Name="DialogCard" Style="{StaticResource CardBox}" Width="420" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24">
                         <StackPanel>
                             <TextBlock x:Name="DialogTitle" Style="{StaticResource H2}" FontSize="17"/>
                             <TextBlock x:Name="DialogText" Style="{StaticResource MutedText}" Margin="0,8,0,0"/>

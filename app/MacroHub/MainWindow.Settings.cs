@@ -271,7 +271,7 @@ public partial class MainWindow
                 first = false;
                 list.Children.Add(SettingRow(d, draft, changed));
             }
-            host.Children.Add(new Border { Style = S("Card"), Margin = new Thickness(0, 0, 0, 14), Child = list });
+            host.Children.Add(new Border { Style = S("CardBox"), Margin = new Thickness(0, 0, 0, 14), Child = list });
         }
     }
 

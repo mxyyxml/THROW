@@ -348,7 +348,7 @@ public partial class MainWindow : Window
         DockPanel.SetDock(icon, Dock.Left);
         row.Children.Add(icon);
         row.Children.Add(body);
-        var toast = new Border { Style = S("Card"), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 8, 0, 0), Child = row, Cursor = Cursors.Hand };
+        var toast = new Border { Style = S("CardBox"), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 8, 0, 0), Child = row, Cursor = Cursors.Hand };
         toast.SetResourceReference(Border.BackgroundProperty, "Card2");
         toast.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 4, Opacity = 0.35 };
         toast.MouseLeftButtonUp += (_, _) => ToastHost.Children.Remove(toast);

@@ -276,7 +276,7 @@ public partial class MainWindow
             var box = new StackPanel();
             box.Children.Add(new TextBlock { Text = st.Label.ToUpper(), Style = S("Caption") });
             box.Children.Add(new TextBlock { Text = st.Value, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
-            StatsPanel.Children.Add(new Border { Style = S("Card"), Width = 168, Padding = new Thickness(16, 14, 16, 14), Margin = new Thickness(0, 0, 10, 10), Child = box, ToolTip = st.Hint == "" ? null : st.Hint });
+            StatsPanel.Children.Add(new Border { Style = S("CardBox"), Width = 168, Padding = new Thickness(16, 14, 16, 14), Margin = new Thickness(0, 0, 10, 10), Child = box, ToolTip = st.Hint == "" ? null : st.Hint });
         }
 
         SummaryList.Children.Clear();
