@@ -1,91 +1,65 @@
-# Throw Food For Animals – throw macro (AutoHotkey v2)
+# Macro Hub
 
-> **Just want to run it?** Download **[ThrowMacro.exe](https://github.com/mxyyxml/THROW/raw/claude/sweet-shannon-o50ygi/ThrowMacro.exe)**, put it in its own folder and double-click it.
-> The `.ahk` file is the source code and the `.yml` file is the build recipe. You don't need either.
+A small Windows app that runs Roblox macros, starting with **Throw Food For Animals**.
+It only sends normal keyboard and mouse input and reads the screen. It doesn't inject code,
+read game memory or change the Roblox client.
 
-Automates the repetitive **throw** step. It uses only normal mouse and keyboard input:
-no injection, no memory reading, no client changes.
+> **Download:** **[MacroHub.exe](https://github.com/mxyyxml/THROW/releases/latest/download/MacroHub.exe)**. Put it in its own folder (e.g. `Desktop\MacroHub`) and double-click it. There's nothing to install.
+> Windows SmartScreen may warn because the exe isn't code-signed: click *More info → Run anyway*.
 
-## What the game loop is (from community guides, Nov 2026)
+Settings are saved in a `settings` folder next to the exe, so keep the exe in a folder you can write to.
 
-1. Train **Throw Power** on the pull-up bar at your base. Reps happen on their own while you stand there, so it already works AFK. A bonus pop-up appears every few seconds that you can click for extra reps.
-2. Stand on the throwing pad. A **power meter (0–20)** shows, and its cursor moves up and down. **Click** to stop it. A stop in the green zone at the top (about 20) gives "PERFECT" (+~20 power), and just below gives "GREAT".
-3. The food flies further with more power, and animals in the zone it lands in come for it and join your collection.
-4. Put your best animals in your base pen. They earn cash every second, offline too.
-5. Buy better food at the Food Shop (press **EQUIP** after you buy it), buy pen upgrades, and repeat.
+## Using it
 
-Steps 2–3 are the repetitive part, so that's what this macro does. The other steps are occasional menu decisions, and the bar already trains by itself.
-
-**Not confirmed by any source:** the exact PC input for the meter. The guides say "click"/"tap", so the default is a left click, but `ThrowKey` and `StartKey` are configurable. Check in game before you leave it running.
-
-## Setup
-
-1. Either:
-   - **Portable exe (no install):** download [ThrowMacro.exe](https://github.com/mxyyxml/THROW/releases/latest/download/ThrowMacro.exe), put it in its own folder (e.g. `Desktop\ThrowMacro`) and double-click it. Windows SmartScreen may warn because the exe is unsigned; choose *More info → Run anyway*.
-   - **Script:** install [AutoHotkey v2](https://www.autohotkey.com/) and double-click `ThrowMacro.ahk`. Without AutoHotkey installed, `.ahk` files just open in a text editor; use the exe instead.
-2. On first run it creates `settings.ini` next to the exe/script (keep them in the same folder), and a small status window appears top-left.
-3. In Roblox, stand on the throwing pad so the meter shows.
-4. **Calibrate:** move the mouse over the middle of the green "perfect" zone, at a moment when the moving cursor is *not* on that spot, and press **F9**.
-5. Click back into Roblox and press **F6**.
-
-If Roblox runs as administrator, run the script as administrator too, or it won't get the hotkeys.
-
-## Modes
-
-Pick the mode in the dropdown of the status window, while the macro is stopped.
-
-- **Throw (perfect meter):** stand on the throwing pad and calibrate with **F9** (see above). The macro waits for the green zone to show, then clicks the moment the cursor touches it. While it waits for the meter, it clicks once every `SkipClickInterval` ms to get past "tap to skip"/"tap to continue" screens; set that to `0` to turn this off.
-- **Train (bar + 2x bonus):** stand on the pull-up bar; reps are automatic. When the 2x bonus pop-up shows, hover its main colour and press **F10** once. After that the macro scans the Roblox window for that colour and clicks it every time it appears. If it clicks things that aren't the pop-up, pick a more unusual part of the pop-up or lower `BonusVariation`. If it misses pop-ups, raise it.
-
-## Hotkeys
+1. Start the app. A loader runs, then the **Library** shows the available games.
+2. Click **Open** on Throw Food For Animals.
+3. Pick a mode, do the one-time setup (the **Setup** box shows what's missing), then press **F6** in Roblox.
 
 | Key | Action |
 |-----|--------|
-| F6 | Start / stop (stops within about 10 ms and releases any held key) |
+| F6 | Start / stop. It stops within about 10 ms and releases every held key. |
 | F7 | Pause / resume |
-| F8 | Exit the script |
-| F9 | Calibrate the meter pixel (while not running) |
-| F10 | Calibrate the 2x bonus pop-up colour (while not running) |
+| F8 | Close the app |
+| F9 | Calibrate the throw meter |
+| F10 | Calibrate the 2x bonus pop-up |
 
-The macro also waits by itself whenever Roblox isn't the focused window, so it never clicks into other programs.
+All keys can be changed in **Settings**. The macro only acts while Roblox is the focused window. If you click away, it lets go of keys and waits.
 
-## How it decides when to click
+## Throw Food For Animals
 
-- `MeterMode=pixel` (default, the reliable one): it waits until the calibrated pixel shows the green colour (the meter is up), then waits until that colour changes (the cursor is on it), then clicks. This doesn't depend on lag or frame rate.
-- `MeterMode=timed`: it clicks a fixed `TimedClickDelay` ms after each cycle starts. Use this only if pixel detection doesn't work for your setup.
+**Throw mode** (stand on the throw line):
+1. Let the power meter show, hover the middle of the green zone while the moving cursor isn't on it, and press **F9**.
+2. Press **F6**. On every cycle the macro:
+   - holds the **walk key** (default `S`) until the meter shows, which means you're back on the line;
+   - waits for the cursor to touch green and clicks at once for PERFECT;
+   - waits for the food to land, then runs the optional extra walk steps and repeats.
 
-## Customising timings
+   While it waits for the meter, it also clicks once a second to get past "tap to skip / continue" screens.
+3. If the walk goes the wrong way, change **Walk key** in Settings (usually `w` or `s`, depending on where you end up after a throw and where the camera faces). For a fixed route, use **Extra walk after each throw**, e.g. `s:1200, a:300, wait:500`.
 
-Click **Edit settings** in the status window, change a value, save, then click **Reload settings**. You don't need to restart Roblox. All times are in milliseconds.
+**Train mode** (stand on the pull-up bar; reps happen on their own):
+1. When a 2x bonus pop-up appears, hover its main colour and press **F10**.
+2. Press **F6**. The macro scans the Roblox window every 100 ms. When it finds a patch of that colour big enough to be the pop-up, it moves the mouse to the centre and clicks.
+3. The log shows how far apart the pop-ups actually are ("5.1 s since last, avg 4.9 s"), so you can tune **Wait after a click** to match.
 
-| Setting | Default | Meaning |
-|---------|---------|---------|
-| `AfterThrowDelay` | 2500 | Wait after a throw (food flight, catch, meter reset) |
-| `BetweenThrowsDelay` | 500 | Extra pause before the next cycle |
-| `MeterAppearTimeout` | 8000 | Max wait for the meter to appear; counts as a miss after |
-| `MeterHitTimeout` | 4000 | Max wait for the cursor to reach the green zone |
-| `TimedClickDelay` | 1200 | Timed mode only: delay before the click |
-| `KeyHoldMs` | 40 | How long each click/key is held down |
-| `PixelPollMs` | 0 | Pause between pixel checks; 0 = as fast as possible (best for PERFECT) |
-| `SkipClickInterval` | 1000 | Click this often to skip "tap to continue" screens while waiting for the meter; 0 = off |
-| `BonusVariation` | 20 | Train mode: colour tolerance for the 2x pop-up |
-| `TrainPollMs` | 100 | Train mode: how often the screen is scanned for the pop-up |
-| `BonusCooldown` | 800 | Train mode: wait after clicking a pop-up so it isn't clicked twice |
-| `ColorVariation` | 40 | Colour tolerance (0–255); raise it if the green flickers |
-| `MaxFailures` | 5 | Consecutive misses before it pauses itself |
-| `ThrowKey` | LButton | Input that stops the meter |
-| `StartKey` | *(empty)* | Optional key pressed before each throw, if your setup needs one |
-| `NudgeMouse` | 1 | Moves the mouse 1 px before clicking (Roblox sometimes ignores still-mouse clicks) |
-| `RequireRobloxFocus` | 1 | Only act while Roblox is the active window |
+**Tuning**
+- You get GREAT instead of PERFECT: press F9 a little before the green zone, along the cursor's path.
+- It keeps auto-pausing with "Too many misses": recalibrate (the meter moved, or the resolution changed), or check the walk key.
+- Train mode clicks the wrong thing: press F10 on a more unusual part of the pop-up, or raise **Min pop-up size**.
 
-**Tuning tips**
-- You get "GREAT" instead of "PERFECT" because the click is late. Calibrate a few pixels further along the cursor's path, *before* the green zone's centre.
-- It keeps pausing with "Too many misses": recalibrate, because the meter moved, you changed resolution, or the green was captured with the cursor on it. Or raise `MeterAppearTimeout`.
-- It throws again before the meter has reset: raise `AfterThrowDelay`.
+If Roblox runs as administrator, run Macro Hub as administrator too.
 
-## Anti-stuck behaviour
+## Adding another game
 
-- Every wait has a timeout, so it never blocks forever.
-- After `MaxFailures` misses in a row it pauses itself and tells you why.
-- Any error stops the loop cleanly, shows the message in the window and releases held keys.
-- Keys are also released on stop, pause and exit.
+1. Copy `app/MacroHub/Macros/ThrowFoodForAnimals.cs` to a new class that implements `IGameMacro`. It declares its modes, settings, calibrations and `Step()`.
+2. Add it to the `_macros` list at the top of `MainWindow.xaml.cs`.
+
+The library, settings page, hotkeys, start/stop/pause and the safety checks work for it automatically.
+
+## Building
+
+Every push builds the exe on GitHub Actions (`.github/workflows/build-exe.yml`) and runs its self-test (`MacroHub.exe --selftest`). The result is published to the `latest` release. To build locally, use the .NET 8 SDK:
+
+```
+dotnet publish app/MacroHub/MacroHub.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
+```

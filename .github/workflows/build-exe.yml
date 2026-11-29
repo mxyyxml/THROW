@@ -1,4 +1,4 @@
-name: Build portable exe
+name: Build Macro Hub
 
 on:
   push:
@@ -13,41 +13,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Get AutoHotkey v2 and Ahk2Exe
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # autohotkey.com puts CI runners behind a Cloudflare challenge, so use GitHub releases
-          gh release download -R AutoHotkey/AutoHotkey --pattern "AutoHotkey_2*.zip" --output ahk.zip
-          Expand-Archive ahk.zip -DestinationPath ahk
-          gh release download -R AutoHotkey/Ahk2Exe --pattern "*.zip" --output ahk2exe.zip
-          Expand-Archive ahk2exe.zip -DestinationPath ahk2exe
-          Get-ChildItem ahk, ahk2exe -Name
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
 
-      - name: Check script for errors
-        shell: pwsh
-        run: |
-          $p = Start-Process ahk\AutoHotkey64.exe -Wait -PassThru -RedirectStandardOutput validate.txt `
-            -ArgumentList '/ErrorStdOut', '/validate', 'ThrowMacro.ahk'
-          Get-Content validate.txt
-          if ($p.ExitCode -ne 0) { throw "Script has errors ($($p.ExitCode))" }
+      - name: Build portable exe
+        run: >
+          dotnet publish app/MacroHub/MacroHub.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
 
-      - name: Compile
+      - name: Self-test
         shell: pwsh
         run: |
-          New-Item -ItemType Directory dist | Out-Null
-          $p = Start-Process ahk2exe\Ahk2Exe.exe -Wait -PassThru -ArgumentList `
-            '/in', 'ThrowMacro.ahk', '/out', 'dist\ThrowMacro.exe', '/base', 'ahk\AutoHotkey64.exe', '/silent', 'verbose'
-          if ($p.ExitCode -ne 0 -or !(Test-Path dist\ThrowMacro.exe)) { throw "Ahk2Exe failed ($($p.ExitCode))" }
-          Copy-Item README.md dist\
+          $p = Start-Process dist\MacroHub.exe -ArgumentList '--selftest' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Self-test failed ($($p.ExitCode))" }
+          Get-Item dist\MacroHub.exe | Select-Object Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ThrowMacro-portable
-          path: dist/
+          name: MacroHub
+          path: dist/MacroHub.exe
 
-      # Replace the "latest" release so releases/latest/download/ThrowMacro.exe always has the newest build
+      # Replace the "latest" release so releases/latest/download/MacroHub.exe always has the newest build
       - name: Publish release
         shell: pwsh
         env:
@@ -55,6 +43,6 @@ jobs:
         run: |
           gh release delete latest --yes --cleanup-tag 2>$null
           $global:LASTEXITCODE = 0
-          gh release create latest dist\ThrowMacro.exe --target $env:GITHUB_SHA --latest `
-            --title "ThrowMacro (latest build)" `
-            --notes "Download ThrowMacro.exe, put it in its own folder and double-click it. No install needed. Built from $env:GITHUB_SHA."
+          gh release create latest dist\MacroHub.exe --target $env:GITHUB_SHA --latest `
+            --title "Macro Hub (latest build)" `
+            --notes "Download MacroHub.exe, put it in its own folder and double-click it. No install needed. Built from $env:GITHUB_SHA."
