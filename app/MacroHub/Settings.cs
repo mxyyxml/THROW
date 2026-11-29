@@ -200,7 +200,7 @@ static class AppSettings
             "Stops everything and releases every key and mouse button."),
 
         new("Theme", "Appearance", "Theme", "Dark", SettingKind.Choice, "", "Dark|Midnight"),
-        new("Accent", "Appearance", "Accent colour", "Violet", SettingKind.Choice, "", "Violet|Blue|Teal|Amber|Rose"),
+        new("Accent", "Appearance", "Accent colour", "Amber", SettingKind.Choice, "", "Amber|Blue|Teal|Violet|Rose"),
         new("Motion", "Appearance", "Animations", "System", SettingKind.Choice,
             "System follows Windows' \"Animation effects\" setting.", "System|On|Off"),
 

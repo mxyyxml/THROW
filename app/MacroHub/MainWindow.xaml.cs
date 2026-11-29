@@ -174,12 +174,6 @@ public partial class MainWindow : Window
         GlobalDot.Fill = B(s == RunState.Running ? "Green" : s == RunState.Paused ? "Orange" : "Muted");
         Theme.Pulse(GlobalDot, s == RunState.Running);
 
-        bool stopped = s == RunState.Stopped;
-        SideMacroName.Text = _engine.Macro?.Name ?? "None";
-        SideStartBtn.IsEnabled = _engine.Macro != null;
-        SideStartIcon.Text = stopped ? "" : "";
-        SideStartText.Text = stopped ? "Start" : "Stop";
-        SideStartBtn.Style = S(stopped ? "BtnPrimary" : "BtnDanger");
 
         if (_engine.Macro != null) RefreshStatusCard();
         UpdateTray();

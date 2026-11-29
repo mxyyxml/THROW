@@ -22,7 +22,7 @@
                 <Image Source="Assets/MacroHub.png" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality"/>
                 <TextBlock Text="MacroHub" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
-            <Border x:Name="GlobalChip" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="12" Padding="12,4"
+            <Border x:Name="GlobalChip" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="4" Padding="12,4"
                     Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse x:Name="GlobalDot" Width="8" Height="8" Fill="{DynamicResource Muted}" VerticalAlignment="Center"/>
@@ -38,7 +38,7 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="224"/>
+                <ColumnDefinition Width="200"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
@@ -53,19 +53,7 @@
                                 <TextBlock x:Name="SideUpdateText" Text="Update available"/>
                             </StackPanel>
                         </Button>
-                        <Border Style="{StaticResource CardBox}" Padding="12" x:Name="SideMacroCard">
-                            <StackPanel>
-                                <TextBlock Text="ACTIVE MACRO" Style="{StaticResource Caption}"/>
-                                <TextBlock x:Name="SideMacroName" Text="None" Margin="0,4,0,10" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
-                                <Button x:Name="SideStartBtn" Style="{StaticResource BtnPrimary}" Click="Start_Click">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock x:Name="SideStartIcon" Text="&#xE768;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0"/>
-                                        <TextBlock x:Name="SideStartText" Text="Start"/>
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Border>
-                        <TextBlock x:Name="SideVersion" Style="{StaticResource Caption}" FontWeight="Normal" Margin="4,12,0,0"/>
+                        <TextBlock x:Name="SideVersion" Style="{StaticResource Caption}" FontWeight="Normal" Margin="12,8,0,0"/>
                     </StackPanel>
                     <StackPanel>
                         <RadioButton x:Name="NavLibrary" Style="{StaticResource Nav}" Tag="&#xE8F1;" Content="Library" GroupName="nav" Checked="Nav_Checked"/>
@@ -100,7 +88,7 @@
                             </Grid>
                             <StackPanel x:Name="CategoryBar" Grid.Column="1" Orientation="Horizontal" Margin="14,0,0,0"/>
                         </Grid>
-                        <WrapPanel x:Name="LibraryList"/>
+                        <StackPanel x:Name="LibraryList"/>
                         <TextBlock x:Name="LibraryEmpty" Text="No macros match your search." Style="{StaticResource MutedText}" Margin="0,20" Visibility="Collapsed"/>
                     </StackPanel>
                 </ScrollViewer>
@@ -114,129 +102,114 @@
                         <Button Content="Go to Library" Style="{StaticResource BtnPrimary}" HorizontalAlignment="Center" Margin="0,16,0,0" Click="GoLibrary_Click"/>
                     </StackPanel>
                     <ScrollViewer x:Name="DashContent" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                        <StackPanel Margin="32,26,32,32">
-                            <!-- header -->
-                            <Grid Margin="0,0,0,20">
+                        <StackPanel Margin="28,22,28,28">
+                            <!-- what is open, in which mode, with which profile -->
+                            <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Width="48" Height="48" CornerRadius="12" Background="{DynamicResource AccentSoft}">
-                                    <TextBlock x:Name="DashIcon" Style="{StaticResource Icon}" FontSize="22" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center"/>
-                                </Border>
-                                <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock x:Name="DashTitle" Style="{StaticResource H1}" FontSize="22"/>
+                                <TextBlock x:Name="DashIcon" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Accent}"/>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="DashTitle" Style="{StaticResource H1}"/>
                                     <TextBlock x:Name="DashGame" Style="{StaticResource MutedText}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="Profile" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                    <ComboBox x:Name="DashProfileCombo" Width="170" SelectionChanged="DashProfile_Changed"
-                                              ToolTip="Switch between saved configurations"/>
+                                    <StackPanel x:Name="ModeBar" Orientation="Horizontal" Margin="0,0,14,0"/>
+                                    <ComboBox x:Name="DashProfileCombo" Width="150" SelectionChanged="DashProfile_Changed" ToolTip="Profile: a saved set of settings and calibration"/>
                                 </StackPanel>
                             </Grid>
 
-                            <Grid>
+                            <!-- one status strip with the controls -->
+                            <Border Margin="0,18,0,0" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="16,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="StatusText" Text="Stopped" FontSize="16" FontWeight="SemiBold" Margin="10,0,12,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="StatusSub" Style="{StaticResource MutedText}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button x:Name="StartBtn" Style="{StaticResource BtnPrimary}" Click="Start_Click" MinWidth="96">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock x:Name="StartIcon" Text="&#xE768;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0"/>
+                                                <TextBlock x:Name="StartText" Text="Start"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="PauseBtn" Style="{StaticResource Btn}" Click="Pause_Click" Margin="8,0,0,0" MinWidth="96">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock x:Name="PauseIcon" Text="&#xE769;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0"/>
+                                                <TextBlock x:Name="PauseText" Text="Pause"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="RestartBtn" Style="{StaticResource BtnGhost}" Click="Restart_Click" Margin="4,0,0,0" ToolTip="Stop and start again with fresh counters">
+                                            <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="13"/>
+                                        </Button>
+                                        <Button x:Name="EmergencyBtn" Style="{StaticResource BtnDanger}" Click="Emergency_Click" Margin="8,0,0,0"
+                                                ToolTip="Stop immediately and release every key and mouse button">
+                                            <TextBlock x:Name="EmergencyText" Text="Emergency stop"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <TextBlock x:Name="HotkeyHint" Style="{StaticResource MutedText}" FontSize="12" Margin="2,6,0,0"/>
+
+                            <!-- onboarding: only the one next thing to do -->
+                            <Border x:Name="NextStep" Margin="0,16,0,0" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Accent}"
+                                    BorderThickness="3,0,0,0" Padding="14,10" Visibility="Collapsed">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock x:Name="NextStepTitle" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="NextStepText" Style="{StaticResource MutedText}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Button x:Name="NextStepBtn" Grid.Column="1" Style="{StaticResource BtnPrimary}" VerticalAlignment="Center" Margin="16,0,0,0" Click="NextStep_Click"/>
+                                </Grid>
+                            </Border>
+
+                            <Grid Margin="0,24,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="3*"/>
-                                    <ColumnDefinition Width="20"/>
-                                    <ColumnDefinition Width="2*" MinWidth="300"/>
+                                    <ColumnDefinition Width="32"/>
+                                    <ColumnDefinition Width="2*" MinWidth="280"/>
                                 </Grid.ColumnDefinitions>
-
-                                <StackPanel Grid.Column="0">
-                                    <!-- status / controls -->
-                                    <Border Style="{StaticResource CardBox}" Background="{DynamicResource HeroGradient}" Padding="22">
-                                        <StackPanel>
-                                            <Grid>
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Ellipse x:Name="StatusDot" Width="12" Height="12" Fill="{DynamicResource Muted}"/>
-                                                    <TextBlock x:Name="StatusText" Text="Stopped" FontSize="20" FontWeight="SemiBold" Margin="12,0,0,0"/>
-                                                </StackPanel>
-                                                <StackPanel x:Name="ModeBar" Orientation="Horizontal" HorizontalAlignment="Right"/>
-                                            </Grid>
-                                            <TextBlock x:Name="StatusSub" Style="{StaticResource MutedText}" Margin="24,4,0,16"/>
-                                            <WrapPanel>
-                                                <Button x:Name="StartBtn" Style="{StaticResource BtnPrimary}" Click="Start_Click" Margin="0,0,8,8" MinWidth="120">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock x:Name="StartIcon" Text="&#xE768;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0"/>
-                                                        <TextBlock x:Name="StartText" Text="Start"/>
-                                                    </StackPanel>
-                                                </Button>
-                                                <Button x:Name="PauseBtn" Style="{StaticResource Btn}" Click="Pause_Click" Margin="0,0,8,8" MinWidth="110">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock x:Name="PauseIcon" Text="&#xE769;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0"/>
-                                                        <TextBlock x:Name="PauseText" Text="Pause"/>
-                                                    </StackPanel>
-                                                </Button>
-                                                <Button x:Name="RestartBtn" Style="{StaticResource Btn}" Click="Restart_Click" Margin="0,0,8,8" ToolTip="Stop and start again with fresh counters">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0"/>
-                                                        <TextBlock Text="Restart"/>
-                                                    </StackPanel>
-                                                </Button>
-                                                <Button x:Name="EmergencyBtn" Style="{StaticResource BtnDanger}" Click="Emergency_Click" Margin="0,0,8,8"
-                                                        ToolTip="Stop immediately and release every key and mouse button">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0"/>
-                                                        <TextBlock x:Name="EmergencyText" Text="Emergency stop"/>
-                                                    </StackPanel>
-                                                </Button>
-                                            </WrapPanel>
-                                            <TextBlock x:Name="HotkeyHint" Style="{StaticResource MutedText}" FontSize="12" Margin="0,6,0,0"/>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- stats -->
-                                    <TextBlock Text="SESSION" Style="{StaticResource Caption}" Margin="2,22,0,10"/>
-                                    <WrapPanel x:Name="StatsPanel"/>
-
-                                    <!-- chart -->
-                                    <Border Style="{StaticResource CardBox}" Margin="0,8,0,0">
-                                        <StackPanel>
-                                            <TextBlock x:Name="ChartTitle" Style="{StaticResource Caption}"/>
-                                            <Grid Height="96" Margin="0,12,0,0">
-                                                <Canvas x:Name="ChartCanvas" ClipToBounds="True" SizeChanged="Chart_SizeChanged"/>
-                                                <TextBlock x:Name="ChartEmpty" Text="Data appears here once the macro is running." Style="{StaticResource MutedText}"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- recent -->
-                                    <Border Style="{StaticResource CardBox}" Margin="0,16,0,0">
-                                        <StackPanel>
-                                            <Grid>
-                                                <TextBlock Text="RECENT ACTIVITY" Style="{StaticResource Caption}"/>
-                                                <Button Content="View all" Style="{StaticResource BtnGhost}" Height="24" Padding="8,0" HorizontalAlignment="Right"
-                                                        Click="ViewActivity_Click" Foreground="{DynamicResource Accent}"/>
-                                            </Grid>
-                                            <StackPanel x:Name="RecentList" Margin="0,8,0,0"/>
-                                        </StackPanel>
-                                    </Border>
+                                <StackPanel>
+                                    <TextBlock Text="Session" Style="{StaticResource Section}"/>
+                                    <StackPanel x:Name="StatsPanel"/>
+                                    <TextBlock x:Name="ChartTitle" Style="{StaticResource Section}" Margin="0,24,0,8"/>
+                                    <Grid Height="80">
+                                        <Canvas x:Name="ChartCanvas" ClipToBounds="True" SizeChanged="Chart_SizeChanged"/>
+                                        <TextBlock x:Name="ChartEmpty" Text="Appears once the macro has run for a while." Style="{StaticResource MutedText}"
+                                                   HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <Grid Margin="0,24,0,4">
+                                        <TextBlock Text="Recent activity" Style="{StaticResource Section}"/>
+                                        <Button Content="View all" Style="{StaticResource BtnGhost}" Height="24" Padding="8,0" HorizontalAlignment="Right"
+                                                Click="ViewActivity_Click" Foreground="{DynamicResource Accent}"/>
+                                    </Grid>
+                                    <StackPanel x:Name="RecentList"/>
                                 </StackPanel>
-
                                 <StackPanel Grid.Column="2">
-                                    <!-- setup -->
-                                    <Border Style="{StaticResource CardBox}">
-                                        <StackPanel>
-                                            <TextBlock Text="SETUP" Style="{StaticResource Caption}"/>
-                                            <TextBlock x:Name="SetupProgressText" Style="{StaticResource MutedText}" Margin="0,6,0,6"/>
-                                            <ProgressBar x:Name="SetupProgress" Height="4" Maximum="1"/>
-                                            <StackPanel x:Name="PickerPanel" Margin="0,14,0,0"/>
-                                            <StackPanel x:Name="CalibList" Margin="0,6,0,0"/>
-                                        </StackPanel>
-                                    </Border>
-                                    <!-- config summary -->
-                                    <Border Style="{StaticResource CardBox}" Margin="0,16,0,0">
-                                        <StackPanel>
-                                            <Grid>
-                                                <TextBlock Text="CONFIGURATION" Style="{StaticResource Caption}"/>
-                                                <Button Content="Edit" Style="{StaticResource BtnGhost}" Height="24" Padding="8,0" HorizontalAlignment="Right"
-                                                        Click="EditSettings_Click" Foreground="{DynamicResource Accent}"/>
-                                            </Grid>
-                                            <StackPanel x:Name="SummaryList" Margin="0,8,0,0"/>
-                                        </StackPanel>
-                                    </Border>
+                                    <Grid>
+                                        <TextBlock Text="Setup" Style="{StaticResource Section}"/>
+                                        <TextBlock x:Name="SetupProgressText" Style="{StaticResource MutedText}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <ProgressBar x:Name="SetupProgress" Height="3" Maximum="1" Margin="0,0,0,12"/>
+                                    <StackPanel x:Name="PickerPanel"/>
+                                    <StackPanel x:Name="CalibList"/>
+                                    <Grid Margin="0,24,0,4">
+                                        <TextBlock Text="Configuration" Style="{StaticResource Section}"/>
+                                        <Button Content="Edit" Style="{StaticResource BtnGhost}" Height="24" Padding="8,0" HorizontalAlignment="Right"
+                                                Click="EditSettings_Click" Foreground="{DynamicResource Accent}"/>
+                                    </Grid>
+                                    <StackPanel x:Name="SummaryList"/>
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
@@ -253,8 +226,7 @@
                     <StackPanel Margin="32,26,32,10">
                         <TextBlock Text="Macro settings" Style="{StaticResource H1}"/>
                         <TextBlock x:Name="SettingsSubtitle" Style="{StaticResource MutedText}" Margin="0,4,0,16"/>
-                        <Border Style="{StaticResource CardBox}" Padding="14">
-                            <WrapPanel>
+                                                    <WrapPanel>
                                 <TextBlock Text="Profile" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                 <ComboBox x:Name="ProfileCombo" Width="180" Margin="0,0,8,0" SelectionChanged="Profile_Changed"/>
                                 <Button Style="{StaticResource BtnGhost}" ToolTip="New profile from the current values" Click="NewProfile_Click" Padding="10,0">
@@ -276,7 +248,6 @@
                                 <Border Width="1" Height="20" Background="{DynamicResource Line}" Margin="6,0"/>
                                 <ComboBox x:Name="PresetCombo" Width="170" SelectionChanged="Preset_Changed" ToolTip="Fill in a set of recommended values"/>
                             </WrapPanel>
-                        </Border>
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="SettingsList" Margin="32,6,32,20"/>
@@ -308,13 +279,15 @@
                         <TextBlock Text="Activity" Style="{StaticResource H1}"/>
                         <TextBlock Text="Everything MacroHub and your macros did this session." Style="{StaticResource MutedText}" Margin="0,4,0,16"/>
                         <Grid Margin="0,0,0,12">
-                            <Border Background="{DynamicResource Card}" CornerRadius="9" Padding="3" HorizontalAlignment="Left">
+                            <Border Background="{DynamicResource Card}" CornerRadius="5" Padding="3" HorizontalAlignment="Left">
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton x:Name="LogAll" Content="All" Style="{StaticResource Segment}" GroupName="logf" IsChecked="True" Checked="LogFilter_Changed"/>
                                     <RadioButton x:Name="LogWarn" Content="Warnings" Style="{StaticResource Segment}" GroupName="logf" Checked="LogFilter_Changed"/>
                                     <RadioButton x:Name="LogErr" Content="Errors" Style="{StaticResource Segment}" GroupName="logf" Checked="LogFilter_Changed"/>
                                 </StackPanel>
                             </Border>
+                            <TextBox x:Name="LogSearch" Width="240" HorizontalAlignment="Left" Margin="250,0,0,0" TextChanged="LogFilter_Changed"
+                                     ToolTip="Search the log"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button Style="{StaticResource Btn}" Click="ExportLog_Click" Margin="0,0,8,0">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEDE1;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Export"/></StackPanel>

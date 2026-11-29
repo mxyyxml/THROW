@@ -21,9 +21,11 @@ public partial class MainWindow
     void ApplyLogFilter()
     {
         if (_logView == null) return;
-        if (LogWarn.IsChecked == true) _logView.Filter = o => ((LogEntry)o).Level is LogLevel.Warning or LogLevel.Error;
-        else if (LogErr.IsChecked == true) _logView.Filter = o => ((LogEntry)o).Level == LogLevel.Error;
-        else _logView.Filter = null;
+        var min = LogErr.IsChecked == true ? LogLevel.Error : LogWarn.IsChecked == true ? LogLevel.Warning : LogLevel.Info;
+        var q = LogSearch.Text.Trim();
+        _logView.Filter = o => o is LogEntry e
+            && (min == LogLevel.Info || e.Level == LogLevel.Error || (min == LogLevel.Warning && e.Level == LogLevel.Warning))
+            && (q.Length == 0 || e.Message.Contains(q, StringComparison.OrdinalIgnoreCase) || e.Source.Contains(q, StringComparison.OrdinalIgnoreCase));
     }
 
     void ClearLog_Click(object s, RoutedEventArgs e)

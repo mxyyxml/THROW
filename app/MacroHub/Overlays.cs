@@ -43,7 +43,7 @@ sealed class CountdownOverlay : Window
         var card = new Border
         {
             Background = (Brush)FindResource("Card"), BorderBrush = (Brush)FindResource("Accent"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(20, 16, 20, 16), Child = _body, Margin = new Thickness(12),
+            CornerRadius = new CornerRadius(6), Padding = new Thickness(20, 16, 20, 16), Child = _body, Margin = new Thickness(12),
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 20, ShadowDepth = 4, Opacity = 0.4 },
         };
         Content = card;
@@ -120,7 +120,7 @@ sealed class SplashWindow : Window
         Content = new Border
         {
             Background = (Brush)FindResource("HeroGradient"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(16), Child = stack,
+            CornerRadius = new CornerRadius(8), Child = stack,
         };
         Theme.FadeIn((UIElement)Content, 6, 250);
     }

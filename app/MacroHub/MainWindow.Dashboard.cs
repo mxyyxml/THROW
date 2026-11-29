@@ -117,7 +117,7 @@ public partial class MainWindow
             rb.Checked += (_, _) => SetMode(mode);
             seg.Children.Add(rb);
         }
-        var holder = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(3), Child = seg };
+        var holder = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(3), Child = seg };
         holder.SetResourceReference(Border.BackgroundProperty, "Bg");
         ModeBar.Children.Add(holder);
     }
@@ -160,7 +160,7 @@ public partial class MainWindow
                 seg.Children.Add(rb);
                 buttons.Add(rb);
             }
-            var holder = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(3), Child = seg, HorizontalAlignment = HorizontalAlignment.Left };
+            var holder = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(3), Child = seg, HorizontalAlignment = HorizontalAlignment.Left };
             holder.SetResourceReference(Border.BackgroundProperty, "Bg");
             PickerPanel.Children.Add(holder);
             if (p.Help != "") PickerPanel.Children.Add(new TextBlock { Text = p.Help, Style = S("MutedText"), FontSize = 12, Margin = new Thickness(0, 6, 0, 4) });
@@ -177,43 +177,50 @@ public partial class MainWindow
         var relevant = m.Calibrations.Where(k => k.ForModes.Length == 0 || k.ForModes.Contains(_engine.Mode)).ToList();
         int required = relevant.Count(k => !k.Optional), done = relevant.Count(k => !k.Optional && k.IsDone(c));
         SetupProgress.Value = required == 0 ? 1 : (double)done / required;
-        SetupProgressText.Text = done == required ? "Ready to start." : $"{done} of {required} steps done.";
+        SetupProgressText.Text = done == required ? "Ready" : $"{done} of {required}";
 
+        // onboarding: show only the first required step that isn't done, with its full instructions
+        _nextStep = relevant.FirstOrDefault(k => !k.Optional && !k.IsDone(c));
+        NextStep.Visibility = _nextStep == null ? Visibility.Collapsed : Visibility.Visible;
+        if (_nextStep != null)
+        {
+            NextStepTitle.Text = "Next step: " + _nextStep.Label;
+            NextStepText.Text = _nextStep.Instructions;
+            NextStepBtn.Content = _nextStep.Kind == CalibrationKind.Toggle ? (_nextStep.IsActive?.Invoke() == true ? "Stop recording" : "Record") : "Calibrate";
+        }
+
+        // the list: one compact line per step, instructions on hover
         foreach (var k in relevant)
         {
             bool isDone = k.IsDone(c), active = k.IsActive?.Invoke() == true;
-            var row = new Grid { Margin = new Thickness(0, 12, 0, 0) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+            var hotkey = k.HotkeySetting != "" ? c.Str(k.HotkeySetting) : "";
+            var row = new Grid { Margin = new Thickness(0, 2, 0, 2), ToolTip = k.Instructions + (hotkey != "" ? $" Hotkey: {hotkey}." : "") };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var icon = new TextBlock
-            {
-                Text = active ? "" : isDone ? "" : k.Optional ? "" : "",
-                Style = S("Icon"), FontSize = 15, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0),
-            };
+            var icon = new TextBlock { Text = active ? "" : isDone ? "" : "", Style = S("Icon"), FontSize = 12 };
             icon.SetResourceReference(TextBlock.ForegroundProperty, active ? "Red" : isDone ? "Good" : k.Optional ? "Muted" : "Warn");
             row.Children.Add(icon);
 
-            var text = new StackPanel();
-            text.Children.Add(new TextBlock { Text = k.Label, FontWeight = FontWeights.SemiBold });
-            var hotkey = k.HotkeySetting != "" ? c.Str(k.HotkeySetting) : "";
-            text.Children.Add(new TextBlock
-            {
-                Text = k.Instructions + (hotkey != "" ? $" Hotkey: {hotkey}." : ""),
-                Style = S("MutedText"), FontSize = 12, Margin = new Thickness(0, 2, 12, 0),
-            });
-            Grid.SetColumn(text, 1);
-            row.Children.Add(text);
+            var label = new TextBlock { Text = k.Label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            if (k.Optional && !isDone) label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            Grid.SetColumn(label, 1);
+            row.Children.Add(label);
 
             string btnText = k.Kind == CalibrationKind.Toggle ? (active ? "Stop" : isDone ? "Re-record" : "Record") : (isDone ? "Redo" : "Calibrate");
-            var btn = new Button { Content = btnText, Style = S(active ? "BtnDanger" : isDone ? "Btn" : "BtnPrimary"), VerticalAlignment = VerticalAlignment.Top, Height = 30, Padding = new Thickness(12, 0, 12, 0) };
+            var btn = new Button { Content = btnText, Style = S(active ? "BtnDanger" : "BtnGhost"), Height = 28, Padding = new Thickness(10, 0, 10, 0) };
+            if (!active) btn.SetResourceReference(Button.ForegroundProperty, isDone ? "Muted" : "Accent");
             btn.Click += (_, _) => RunCalibration(k, fromHotkey: false);
             Grid.SetColumn(btn, 2);
             row.Children.Add(btn);
             CalibList.Children.Add(row);
         }
     }
+
+    Calibration? _nextStep;
+
+    void NextStep_Click(object s, RoutedEventArgs e) { if (_nextStep != null) RunCalibration(_nextStep, fromHotkey: false); }
 
     /// Runs a setup step. From the dashboard a capture gets a countdown so you can move the mouse into the game;
     /// from its hotkey it captures right away.
@@ -271,14 +278,22 @@ public partial class MainWindow
         RefreshSessionLine();
 
         StatsPanel.Children.Clear();
+        // a dense label/value list with dividers; a thin bar under values that have progress
+        bool first = true;
         foreach (var st in m.Stats(_engine.Mode))
         {
-            var box = new StackPanel();
-            box.Children.Add(new TextBlock { Text = st.Label.ToUpper(), Style = S("Caption") });
-            box.Children.Add(new TextBlock { Text = st.Value, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+            if (!first) StatsPanel.Children.Add(new Border { Style = S("Divider") });
+            first = false;
+            var row = new StackPanel { Margin = new Thickness(0, 7, 0, 7), ToolTip = st.Hint == "" ? null : st.Hint };
+            var line = new DockPanel();
+            var value = new TextBlock { Text = st.Value, FontWeight = FontWeights.SemiBold, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), TextAlignment = TextAlignment.Right };
+            DockPanel.SetDock(value, Dock.Right);
+            line.Children.Add(value);
+            line.Children.Add(new TextBlock { Text = st.Label, Style = S("MutedText") });
+            row.Children.Add(line);
             if (st.Progress is { } progress)
-                box.Children.Add(new ProgressBar { Height = 4, Maximum = 1, Value = Math.Clamp(progress, 0, 1), Margin = new Thickness(0, 10, 0, 0) });
-            StatsPanel.Children.Add(new Border { Style = S("CardBox"), Width = 168, Padding = new Thickness(16, 14, 16, 14), Margin = new Thickness(0, 0, 10, 10), Child = box, ToolTip = st.Hint == "" ? null : st.Hint });
+                row.Children.Add(new ProgressBar { Height = 3, Maximum = 1, Value = Math.Clamp(progress, 0, 1), Margin = new Thickness(0, 6, 0, 0) });
+            StatsPanel.Children.Add(row);
         }
 
         SummaryList.Children.Clear();
@@ -336,7 +351,7 @@ public partial class MainWindow
         ChartCanvas.Children.Clear();
         if (m == null) return;
         var (label, values) = m.Series(_engine.Mode);
-        ChartTitle.Text = label.ToUpper();
+        ChartTitle.Text = label;
         ChartEmpty.Visibility = values.Length < 2 ? Visibility.Visible : Visibility.Collapsed;
         double w = ChartCanvas.ActualWidth, h = ChartCanvas.ActualHeight;
         if (values.Length < 2 || w <= 0 || h <= 0) return;

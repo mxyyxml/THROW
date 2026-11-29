@@ -19,7 +19,7 @@ public partial class MainWindow
             rb.Checked += (_, _) => { _category = c; FillLibrary(); };
             seg.Children.Add(rb);
         }
-        var holder = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(3), Child = seg };
+        var holder = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(3), Child = seg };
         holder.SetResourceReference(Border.BackgroundProperty, "Card");
         CategoryBar.Children.Add(holder);
         FillLibrary();
@@ -48,54 +48,49 @@ public partial class MainWindow
         LibraryEmpty.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// One list row per macro: name and game, what it does, its modes, its status, Open.
     FrameworkElement MacroCard(LoadedMacro lm)
     {
         var m = lm.Macro;
-        var stack = new StackPanel();
+        var row = new Grid { Margin = new Thickness(0, 12, 0, 12) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var head = new DockPanel();
-        var tile = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(11) };
-        tile.SetResourceReference(Border.BackgroundProperty, m == null ? "Card2" : "AccentSoft");
-        var glyph = new TextBlock { Text = m?.Glyph ?? "", Style = S("Icon"), FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center };
+        var glyph = new TextBlock { Text = m?.Glyph ?? "", Style = S("Icon"), FontSize = 18, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
         glyph.SetResourceReference(TextBlock.ForegroundProperty, m == null ? "Bad" : "Accent");
-        tile.Child = glyph;
-        DockPanel.SetDock(tile, Dock.Left);
-        head.Children.Add(tile);
-        var titles = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        titles.Children.Add(new TextBlock { Text = m?.Name ?? lm.Name, Style = S("H2"), TextTrimming = TextTrimming.CharacterEllipsis });
-        titles.Children.Add(new TextBlock { Text = m?.Game ?? "Failed to load", Style = S("MutedText"), FontSize = 12 });
-        head.Children.Add(titles);
-        stack.Children.Add(head);
+        row.Children.Add(glyph);
 
-        stack.Children.Add(new TextBlock
-        {
-            Text = m?.Description ?? lm.Error, Style = S("MutedText"), Margin = new Thickness(0, 14, 0, 12), Height = 54,
-            TextTrimming = TextTrimming.WordEllipsis,
-        });
+        var text = new StackPanel { Margin = new Thickness(0, 0, 24, 0) };
+        var title = new TextBlock();
+        title.Inlines.Add(new System.Windows.Documents.Run(m?.Name ?? lm.Name) { FontWeight = FontWeights.SemiBold });
+        var sub = new System.Windows.Documents.Run("   " + (m == null ? "Failed to load" : $"{m.Game} · {string.Join(", ", m.Modes)}"));
+        sub.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Muted");
+        title.Inlines.Add(sub);
+        text.Children.Add(title);
+        text.Children.Add(new TextBlock { Text = m?.Description ?? lm.Error, Style = S("MutedText"), Margin = new Thickness(0, 4, 0, 0) });
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
 
-        if (m != null)
-        {
-            var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
-            chips.Children.Add(Chip(m.Category, "Accent"));
-            foreach (var mode in m.Modes) chips.Children.Add(Chip(mode, "Muted"));
-            stack.Children.Add(chips);
-        }
-
-        var foot = new DockPanel();
         var (statusText, statusBrush) = CardStatus(lm);
         var status = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         var dot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center };
         dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, statusBrush);
         status.Children.Add(dot);
-        status.Children.Add(new TextBlock { Text = statusText, Style = S("MutedText"), FontSize = 12, Margin = new Thickness(8, 0, 0, 0) });
-        var open = new Button { Content = "Open", Style = S("BtnPrimary"), IsEnabled = m != null, MinWidth = 80 };
-        if (m != null) open.Click += (_, _) => OpenMacro(m, navigate: true);
-        DockPanel.SetDock(open, Dock.Right);
-        foot.Children.Add(open);
-        foot.Children.Add(status);
-        stack.Children.Add(foot);
+        status.Children.Add(new TextBlock { Text = statusText, Style = S("MutedText"), Margin = new Thickness(8, 0, 0, 0) });
+        Grid.SetColumn(status, 2);
+        row.Children.Add(status);
 
-        return new Border { Style = S("HoverCard"), Width = 320, Margin = new Thickness(0, 0, 16, 16), Child = stack };
+        var open = new Button { Content = _engine.Macro == m && m != null ? "Dashboard" : "Open", Style = S("BtnPrimary"), IsEnabled = m != null, MinWidth = 96, VerticalAlignment = VerticalAlignment.Center };
+        if (m != null) open.Click += (_, _) => OpenMacro(m, navigate: true);
+        Grid.SetColumn(open, 3);
+        row.Children.Add(open);
+
+        var item = new StackPanel();
+        item.Children.Add(row);
+        item.Children.Add(new Border { Style = S("Divider") });
+        return item;
     }
 
     FrameworkElement Chip(string text, string brush)

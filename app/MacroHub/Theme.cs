@@ -9,17 +9,17 @@ static class Theme
 {
     static readonly Dictionary<string, (string Accent, string Soft)> Accents = new()
     {
+        ["Amber"] = ("#E8A33D", "#3A2E17"),
         ["Violet"] = ("#7C5CFF", "#2A2350"),
         ["Blue"] = ("#3B82F6", "#1B2A45"),
         ["Teal"] = ("#14B8A6", "#143331"),
-        ["Amber"] = ("#E0A030", "#3A2E17"),
         ["Rose"] = ("#E8577A", "#3D1F2A"),
     };
 
     static readonly Dictionary<string, Dictionary<string, string>> Themes = new()
     {
-        ["Dark"] = new() { ["Bg"] = "#111318", ["Surface"] = "#16191F", ["Card"] = "#1C1F27", ["Card2"] = "#252935", ["Line"] = "#2A2E3A" },
-        ["Midnight"] = new() { ["Bg"] = "#08090C", ["Surface"] = "#0D0F13", ["Card"] = "#13151B", ["Card2"] = "#1C1F28", ["Line"] = "#20242E" },
+        ["Dark"] = new() { ["Bg"] = "#16171A", ["Surface"] = "#1B1C20", ["Card"] = "#202227", ["Card2"] = "#2A2C32", ["Line"] = "#2E3036" },
+        ["Midnight"] = new() { ["Bg"] = "#0C0D0F", ["Surface"] = "#111214", ["Card"] = "#16171A", ["Card2"] = "#1F2024", ["Line"] = "#24262B" },
     };
 
     public static bool Motion { get; private set; } = true;
@@ -29,13 +29,12 @@ static class Theme
         var res = Application.Current.Resources;
         var theme = Themes.GetValueOrDefault(app.Str("Theme")) ?? Themes["Dark"];
         foreach (var (key, hex) in theme) res[key] = Brush(hex);
-        var (accent, soft) = Accents.GetValueOrDefault(app.Str("Accent"), Accents["Violet"]);
+        var (accent, soft) = Accents.GetValueOrDefault(app.Str("Accent"), Accents["Amber"]);
         res["Accent"] = Brush(accent);
         res["AccentSoft"] = Brush(soft);
-        var hero = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(soft),
-            (Color)ColorConverter.ConvertFromString(theme["Card"]), 45);
-        hero.Freeze();
-        res["HeroGradient"] = hero;
+        var ac = (Color)ColorConverter.ConvertFromString(accent);
+        res["OnAccent"] = Brush(0.299 * ac.R + 0.587 * ac.G + 0.114 * ac.B > 150 ? "#1B1B1D" : "#FFFFFF");   // readable text on the accent
+        res["HeroGradient"] = Brush(theme["Card"]);   // flat: no gradients
         Motion = app.Str("Motion") switch
         {
             "On" => true,

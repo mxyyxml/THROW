@@ -257,21 +257,15 @@ public partial class MainWindow
         host.Children.Clear();
         foreach (var group in defs.Where(d => !d.Hidden && (advanced || !d.Advanced)).GroupBy(d => d.Group))
         {
-            var list = new StackPanel();
-            list.Children.Add(new TextBlock { Text = group.Key.ToUpper(), Style = S("Caption"), Margin = new Thickness(0, 0, 0, 4) });
-            bool first = true;
+            // a section: heading, then rows separated by hairlines; no box around it
+            var list = new StackPanel { Margin = new Thickness(0, 0, 0, 28) };
+            list.Children.Add(new TextBlock { Text = group.Key, Style = S("Section"), Margin = new Thickness(0, 0, 0, 2) });
             foreach (var d in group)
             {
-                if (!first)
-                {
-                    var line = new Border { Height = 1, Margin = new Thickness(0, 2, 0, 2) };
-                    line.SetResourceReference(Border.BackgroundProperty, "Line");
-                    list.Children.Add(line);
-                }
-                first = false;
+                list.Children.Add(new Border { Style = S("Divider") });
                 list.Children.Add(SettingRow(d, draft, changed));
             }
-            host.Children.Add(new Border { Style = S("CardBox"), Margin = new Thickness(0, 0, 0, 14), Child = list });
+            host.Children.Add(list);
         }
     }
 
@@ -361,7 +355,7 @@ public partial class MainWindow
             case SettingKind.Color:
             {
                 var panel = new StackPanel { Orientation = Orientation.Horizontal };
-                var swatch = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 8, 0) };
+                var swatch = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 8, 0) };
                 swatch.SetResourceReference(Border.BorderBrushProperty, "Line");
                 var box = new TextBox { Width = 100, Text = value };
                 void Paint() => swatch.Background = Screen.TryParseColor(box.Text, out var c)
