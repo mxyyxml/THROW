@@ -209,16 +209,26 @@ public sealed class Engine
         Log(LogLevel.Success, $"{label} saved ({p.X},{p.Y} {Screen.ToHex(color)}).");
     }
 
-    /// Screen position of a patch of this colour in the Roblox window (ignoring MacroHub's own window), or null.
-    public (int X, int Y)? FindInRoblox(int color, int tol, int minPixels)
+    /// Screen rectangle of the Roblox window's game area, or null if it isn't open (or is minimized).
+    public (int L, int T, int W, int H)? RobloxClientRect()
     {
         var hwnd = RobloxWindow();
         if (hwnd == IntPtr.Zero || Native.IsIconic(hwnd)) return null;
         Native.GetClientRect(hwnd, out var cr);
-        int w = cr.Right - cr.Left, h = cr.Bottom - cr.Top;
-        if (w <= 0 || h <= 0) return null;
         var o = new Native.POINT();
         Native.ClientToScreen(hwnd, ref o);
+        return cr.Right - cr.Left <= 0 || cr.Bottom - cr.Top <= 0 ? null : (o.X, o.Y, cr.Right - cr.Left, cr.Bottom - cr.Top);
+    }
+
+    /// Screen position of a patch of this colour in the Roblox window (ignoring MacroHub's own window), or null.
+    /// `area` limits the search to fractions of the window (left, right, top, bottom).
+    public (int X, int Y)? FindInRoblox(int color, int tol, int minPixels, (double L, double R, double T, double B)? area = null)
+    {
+        if (RobloxClientRect() is not { } r) return null;
+        var (fl, fr, ft, fb) = area ?? (0, 1, 0, 1);
+        var o = new Native.POINT { X = r.L + (int)(r.W * fl), Y = r.T + (int)(r.H * ft) };
+        int w = (int)(r.W * (fr - fl)), h = (int)(r.H * (fb - ft));
+        if (w <= 0 || h <= 0) return null;
         var buf = Screen.Capture(o.X, o.Y, w, h, Screen.Buffer(w * h));
         var own = OwnWindowRect();
         var hit = Screen.FindBlob(buf, w, h, color, tol, minPixels,

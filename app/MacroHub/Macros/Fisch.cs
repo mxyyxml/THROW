@@ -37,13 +37,13 @@ public sealed class Fisch : IGameMacro
         new("ShakeScanMs", "Bite", "Look for SHAKE every", "60", Min: 20, Max: 1000, Unit: "ms", Advanced: true),
         new("ShakeMinPixels", "Bite", "Smallest SHAKE button", "150", Min: 10, Max: 20000, Unit: "px",
             Help: "Ignores specks of the same colour.", Advanced: true),
-        new("ShakeVariation", "Bite", "SHAKE colour tolerance", "25", Min: 0, Max: 255, Advanced: true),
+        new("ShakeVariation", "Bite", "SHAKE colour tolerance", "6", Min: 0, Max: 255, Advanced: true),
 
         new("PredictMs", "Reel", "Look ahead", "150", Min: 0, Max: 500, Unit: "ms",
             Help: "Steers where the fish and bar are heading, not where they are. Raise for erratic fish, lower if the bar overshoots."),
         new("DeadZone", "Reel", "Dead zone", "2", Min: 0, Max: 20, Unit: "%",
             Help: "How far off-centre the fish may be before the macro reacts. Lower = busier but tighter."),
-        new("ColorVariation", "Reel", "Reel colour tolerance", "30", Min: 0, Max: 255, Advanced: true),
+        new("ColorVariation", "Reel", "Reel colour tolerance", "15", Min: 0, Max: 255, Advanced: true),
         new("EndFrames", "Reel", "Frames without the bar = reel over", "12", Min: 3, Max: 120, Advanced: true),
         new("MaxReelMs", "Reel", "Max reel time", "90000", Min: 5000, Max: 600000, Unit: "ms", Advanced: true),
         new("AfterCatchMs", "Reel", "Wait after a catch", "1500", Min: 0, Max: 15000, Unit: "ms",
@@ -57,16 +57,16 @@ public sealed class Fisch : IGameMacro
         new("ReelRightColor", "Calibration", "", "", SettingKind.Color, Hidden: true),
         new("FishX", "Calibration", "", "", SettingKind.Text, Hidden: true),
         new("FishY", "Calibration", "", "", SettingKind.Text, Hidden: true),
-        new("FishColor", "Calibration", "", "", SettingKind.Color, Hidden: true),
+        new("FishColor", "Calibration", "", "#434B5B", SettingKind.Color, Hidden: true),   // default: value published by the DeepFish macro
         new("BarX", "Calibration", "", "", SettingKind.Text, Hidden: true),
         new("BarY", "Calibration", "", "", SettingKind.Text, Hidden: true),
-        new("BarColor", "Calibration", "", "", SettingKind.Color, Hidden: true),
+        new("BarColor", "Calibration", "", "#F1F1F1", SettingKind.Color, Hidden: true),   // default: value published by the DeepFish macro
         new("ProgX", "Calibration", "", "", SettingKind.Text, Hidden: true),
         new("ProgY", "Calibration", "", "", SettingKind.Text, Hidden: true),
         new("ProgColor", "Calibration", "", "", SettingKind.Color, Hidden: true),
         new("ShakeX", "Calibration", "", "", SettingKind.Text, Hidden: true),
         new("ShakeY", "Calibration", "", "", SettingKind.Text, Hidden: true),
-        new("ShakeColor", "Calibration", "", "", SettingKind.Color, Hidden: true),
+        new("ShakeColor", "Calibration", "", "#FFFFFF", SettingKind.Color, Hidden: true),   // SHAKE is plain white (DeepFish)
     };
 
     public IReadOnlyList<Calibration> Calibrations { get; }
@@ -87,18 +87,18 @@ public sealed class Fisch : IGameMacro
             new(id, label, help, "", all, CalibrationKind.CaptureAtCursor, e => e.CaptureCursorPoint(prefix, label), c => c.Str(prefix + "Color") != "", optional);
         Calibrations = new[]
         {
-            Point("left", "ReelLeft", "Reel track: left end",
-                "During a reel, hover the LEFT end of the track the white bar slides along (at its vertical middle), then capture."),
-            Point("right", "ReelRight", "Reel track: right end",
-                "During a reel, hover the RIGHT end of the same track, then capture."),
+            Point("left", "ReelLeft", "Reel track: left end (optional)",
+                "Found automatically (30–70% across, 85.5% down the Roblox window). Only if the reel isn't detected: during a reel, hover the LEFT end of the bar's track.", optional: true),
+            Point("right", "ReelRight", "Reel track: right end (optional)",
+                "Only together with the left end: during a reel, hover the RIGHT end of the track.", optional: true),
             Point("bar", "Bar", "Control bar colour",
-                "During a reel, hover the white control bar (not on the fish line), then capture."),
+                "Preset to the game's white (#F1F1F1). Recapture only if the bar isn't seen: during a reel, hover the white bar."),
             Point("fish", "Fish", "Fish line colour",
-                "During a reel, hover the dark-grey fish line, then capture."),
+                "Preset to the game's grey (#434B5B). Recapture only if the fish isn't seen: during a reel, hover the fish line."),
             Point("prog", "Prog", "Progress bar (optional)",
                 "During a reel, hover the FILLED part of the small progress bar below, then capture. Needed to tell catches from lost fish."),
-            Point("shake", "Shake", "SHAKE button (optional)",
-                "While waiting for a bite, hover the SHAKE button's main colour, then capture. Not needed with 100%+ lure speed."),
+            Point("shake", "Shake", "SHAKE button colour",
+                "Preset to white. Recapture only if SHAKE isn't clicked: while waiting for a bite, hover the button."),
         };
     }
 
@@ -223,9 +223,9 @@ public sealed class Fisch : IGameMacro
     public string? CanStart(Engine e, int mode)
     {
         var c = e.Cfg;
-        foreach (var (p, what) in new[] { ("ReelLeft", "reel track left end"), ("ReelRight", "reel track right end"), ("Bar", "control bar colour"), ("Fish", "fish line colour") })
-            if (c.Str(p + "Color") == "") return $"Calibrate the {what} first (Dashboard → Setup, during a reel).";
-        if (int.Parse(c.Str("ReelRightX")) - int.Parse(c.Str("ReelLeftX")) < 40)
+        if ((c.Str("ReelLeftColor") == "") != (c.Str("ReelRightColor") == ""))
+            return "Calibrate both reel track ends, or neither (then they're found automatically).";
+        if (c.Str("ReelLeftColor") != "" && int.Parse(c.Str("ReelRightX")) - int.Parse(c.Str("ReelLeftX")) < 40)
             return "The reel track's right end must be well to the right of its left end. Recalibrate both ends.";
         return null;
     }
@@ -265,17 +265,27 @@ public sealed class Fisch : IGameMacro
         e.Wait(c.Int("AfterCatchMs"));
     }
 
-    (int X0, int Y, int W) Track(SettingsStore c)
+    /// The reel strip: the calibrated ends, or else the position other Fisch macros use (DeepFish):
+    /// 30.2–69.9 % across and 85.5 % down the Roblox window, which follows any resolution.
+    static (int X0, int Y, int W) Track(Engine e)
     {
-        int x0 = int.Parse(c.Str("ReelLeftX")), x1 = int.Parse(c.Str("ReelRightX"));
-        int y = (int.Parse(c.Str("ReelLeftY")) + int.Parse(c.Str("ReelRightY"))) / 2;
-        return (x0, y, x1 - x0 + 1);
+        var c = e.Cfg;
+        if (c.Str("ReelLeftColor") != "")
+        {
+            int x0 = int.Parse(c.Str("ReelLeftX")), x1 = int.Parse(c.Str("ReelRightX"));
+            return (x0, (int.Parse(c.Str("ReelLeftY")) + int.Parse(c.Str("ReelRightY"))) / 2, x1 - x0 + 1);
+        }
+        var r = e.RobloxClientRect() ?? throw new InvalidOperationException("Roblox isn't running.");
+        return AutoTrack(r.L, r.T, r.W, r.H);
     }
+
+    public static (int X0, int Y, int W) AutoTrack(int left, int top, int w, int h) =>
+        (left + (int)(w * 0.302), top + (int)(h * 0.855), Math.Max(1, (int)(w * 0.699) - (int)(w * 0.302)));
 
     ReelFrame ReadReel(Engine e, int[] row)
     {
         var c = e.Cfg;
-        var (x0, y, w) = Track(c);
+        var (x0, y, w) = Track(e);
         Screen.Capture(x0, y, w, 1, row);
         return DetectReel(row, w, Screen.ParseColor(c.Str("FishColor")), Screen.ParseColor(c.Str("BarColor")), c.Int("ColorVariation"));
     }
@@ -284,7 +294,7 @@ public sealed class Fisch : IGameMacro
     bool WaitForBite(Engine e)
     {
         var c = e.Cfg;
-        var row = new int[Track(c).W];
+        var row = new int[Track(e).W];
         bool shake = c.Str("ShakeColor") != "";
         int shakeColor = shake ? Screen.ParseColor(c.Str("ShakeColor")) : 0;
         (int X, int Y)? lastClick = null;
@@ -298,7 +308,7 @@ public sealed class Fisch : IGameMacro
             if (shake && sw.ElapsedMilliseconds >= nextShake)
             {
                 nextShake = sw.ElapsedMilliseconds + c.Int("ShakeScanMs");
-                if (e.FindInRoblox(shakeColor, c.Int("ShakeVariation"), c.Int("ShakeMinPixels")) is { } p)
+                if (e.FindInRoblox(shakeColor, c.Int("ShakeVariation"), c.Int("ShakeMinPixels"), (0.21, 0.79, 0.07, 0.88)) is { } p)
                 {
                     // the button jumps after each click; still in the same place twice = the click didn't land
                     bool same = lastClick is { } l && Math.Abs(l.X - p.X) < 25 && Math.Abs(l.Y - p.Y) < 25;
@@ -322,7 +332,7 @@ public sealed class Fisch : IGameMacro
         var c = e.Cfg;
         var key = c.Str("ThrowKey");
         var ctl = new ReelController { DeadZone = c.Int("DeadZone") / 100.0, PredictSecs = c.Int("PredictMs") / 1000.0 };
-        var (x0, _, w) = Track(c);
+        var (x0, _, w) = Track(e);
         var row = new int[w];
         bool progressKnown = c.Str("ProgColor") != "";
         var progRow = new int[w];

@@ -94,7 +94,8 @@ public sealed class SettingsStore
         SettingKind.Int => !int.TryParse(v, out var i) ? "must be a whole number"
             : i < d.Min || i > d.Max ? $"must be between {d.Min} and {d.Max}" : null,
         SettingKind.Bool => v is "0" or "1" ? null : "must be on or off",
-        SettingKind.Key => (v == "" && d.Default == "") || Input.TryVk(v, out _) ? null : "unknown key (examples: F6, S, Space, LButton)",
+        SettingKind.Key => v.Equals("F12", StringComparison.OrdinalIgnoreCase) ? "F12 is reserved by Windows and can't be a hotkey; pick another key"
+            : (v == "" && d.Default == "") || Input.TryVk(v, out _) ? null : "unknown key (examples: F6, S, Space, LButton)",
         SettingKind.Color => v == "" || Screen.TryParseColor(v, out _) ? null : "must look like #20C040",
         SettingKind.Choice => d.Options.Split('|').Contains(v) ? null : "must be one of: " + d.Options.Replace("|", ", "),
         SettingKind.Path => PathError(v),
@@ -196,7 +197,7 @@ static class AppSettings
     {
         new("StartStopKey", "Global hotkeys", "Start / stop", "F6", SettingKind.Key),
         new("PauseKey", "Global hotkeys", "Pause / resume", "F7", SettingKind.Key),
-        new("CaptureKey", "Global hotkeys", "Capture (calibration)", "F12", SettingKind.Key,
+        new("CaptureKey", "Global hotkeys", "Capture (calibration)", "Home", SettingKind.Key,
             "After clicking Calibrate on a setup step, hover the spot in the game and press this. Also finishes a route recording."),
         new("EmergencyKey", "Global hotkeys", "Emergency stop", "F8", SettingKind.Key,
             "Stops everything and releases every key and mouse button."),

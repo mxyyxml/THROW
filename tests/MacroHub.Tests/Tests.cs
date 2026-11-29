@@ -39,6 +39,7 @@ public class SettingsTests : TempData
     [InlineData("Key", "", false)]
     [InlineData("OptKey", "", true)]
     [InlineData("Key", "NotAKey", false)]
+    [InlineData("Key", "F12", false)]                  // reserved by Windows: RegisterHotKey refuses it
     [InlineData("Col", "#20C040", true)]
     [InlineData("Col", "green", false)]
     [InlineData("Pick", "b", true)]
@@ -364,16 +365,26 @@ public class FischTests
     }
 
     [Fact]
-    public void Needs_the_reel_calibrated_before_starting()
+    public void Works_without_calibration_and_checks_manual_track_ends()
     {
         var macro = new Macros.Fisch();
         var e = EngineTests.NewEngine(macro, Path.Combine(Path.GetTempPath(), "mh-" + Guid.NewGuid().ToString("N")));
-        Assert.Contains("left end", macro.CanStart(e, 0));
-        foreach (var (p, x) in new[] { ("ReelLeft", 100), ("ReelRight", 120), ("Bar", 0), ("Fish", 0) })
-        { e.Cfg.Set(p + "X", x.ToString()); e.Cfg.Set(p + "Y", "500"); e.Cfg.Set(p + "Color", "#F0F0F0"); }
-        Assert.Contains("right end", macro.CanStart(e, 0));          // ends too close together
+        Assert.Null(macro.CanStart(e, 0));                              // published defaults + automatic track
+        e.Cfg.Set("ReelLeftX", "100"); e.Cfg.Set("ReelLeftY", "500"); e.Cfg.Set("ReelLeftColor", "#F1F1F1");
+        Assert.Contains("both", macro.CanStart(e, 0));                 // one end only
+        e.Cfg.Set("ReelRightX", "120"); e.Cfg.Set("ReelRightY", "500"); e.Cfg.Set("ReelRightColor", "#F1F1F1");
+        Assert.Contains("right end", macro.CanStart(e, 0));             // too close together
         e.Cfg.Set("ReelRightX", "600");
         Assert.Null(macro.CanStart(e, 0));
+    }
+
+    [Fact]
+    public void Automatic_track_follows_the_window_size()
+    {
+        var (x0, y, w) = Macros.Fisch.AutoTrack(0, 0, 1920, 1080);
+        Assert.Equal((579, 923, 763), (x0, y, w));
+        var (x1, y1, w1) = Macros.Fisch.AutoTrack(100, 50, 1280, 720);
+        Assert.Equal((486, 665, 508), (x1, y1, w1));
     }
 }
 
