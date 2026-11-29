@@ -12,6 +12,7 @@ jobs:
     runs-on: windows-latest
     env:
       MACROHUB_DATA: ${{ github.workspace }}\ci-data   # keep tests away from any real profile
+      MACROHUB_SCREENS: ${{ github.workspace }}\screens   # smoke test saves a PNG of every page for UI review
     steps:
       - uses: actions/checkout@v4
 
@@ -67,6 +68,11 @@ jobs:
           New-Item -ItemType Directory pkg | Out-Null
           Copy-Item dist\MacroHub.exe, README.md, RELEASE_NOTES.md pkg\
           Compress-Archive pkg\* dist\MacroHub-portable.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screens/
 
       - uses: actions/upload-artifact@v4
         with:

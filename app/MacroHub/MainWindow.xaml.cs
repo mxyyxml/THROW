@@ -427,13 +427,20 @@ public partial class MainWindow : Window
     /// Clicks through every page, opens a macro, switches modes, edits a setting and exits.
     internal async Task RunSmokeTest()
     {
-        async Task Visit(RadioButton nav) { nav.IsChecked = true; await Task.Delay(150); }
-        foreach (var nav in new[] { NavLibrary, NavDashboard, NavSettings, NavActivity, NavApp, NavAbout }) await Visit(nav);
+        async Task Visit(RadioButton nav, string? shot = null) { nav.IsChecked = true; await Task.Delay(350); if (shot != null) Snap(shot); }
+        await Visit(NavLibrary, "1-library-empty");
+        await Visit(NavDashboard, "2-dashboard-empty");
+        foreach (var nav in new[] { NavSettings, NavActivity }) await Visit(nav);
+        await Visit(NavApp, "8-app-settings");
+        await Visit(NavAbout, "9-about");
         var first = _macros.First(m => m.Macro != null).Macro!;
         OpenMacro(first, navigate: true);
-        await Task.Delay(150);
+        await Task.Delay(350);
         if (DashContent.Visibility != Visibility.Visible) throw new InvalidOperationException("Dashboard didn't open.");
-        for (int i = 0; i < first.Modes.Length; i++) { SetMode(i); await Task.Delay(100); }
+        for (int i = 0; i < first.Modes.Length; i++) { SetMode(i); await Task.Delay(350); Snap($"3-dashboard-{first.Modes[i].ToLower()}"); }
+        await Visit(NavSettings, "5-macro-settings");
+        await Visit(NavActivity, "6-activity");
+        await Visit(NavLibrary, "7-library");
         ToggleRun();   // not calibrated: must refuse with a warning, not throw
         if (_engine.State != RunState.Stopped) throw new InvalidOperationException("Started without calibration.");
         await Visit(NavSettings);
@@ -447,6 +454,23 @@ public partial class MainWindow : Window
         Notify(LogLevel.Success, "Smoke test", "Toast works.");
         await Visit(NavLibrary);
         await ExitApp(force: true);
+    }
+
+    /// CI only (MACROHUB_SCREENS set): saves a PNG of the window so the real rendered UI can be reviewed.
+    void Snap(string name)
+    {
+        var dir = Environment.GetEnvironmentVariable("MACROHUB_SCREENS");
+        if (string.IsNullOrEmpty(dir)) return;
+        System.IO.Directory.CreateDirectory(dir);
+        UpdateLayout();
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(ActualWidth * dpi.DpiScaleX), (int)(ActualHeight * dpi.DpiScaleY),
+            96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
+        bmp.Render(this);
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+        using var f = System.IO.File.Create(System.IO.Path.Combine(dir, name + ".png"));
+        png.Save(f);
     }
 
     // ------------------------------------------------------------ about
