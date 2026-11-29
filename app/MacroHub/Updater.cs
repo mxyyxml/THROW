@@ -27,6 +27,12 @@ public static class Updater
     }
 
     static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "MacroHub.exe");
+    static string PreviousPath => Path.Combine(Path.GetDirectoryName(ExePath)!, "MacroHub.previous.exe");
+
+    /// What the last download was checked against, for the Security page.
+    public static string LastVerification { get; private set; } = "No update downloaded this session.";
+
+    public static bool CanRollBack => File.Exists(PreviousPath);
 
     /// The newer release, or null if this build is current.
     public static async Task<UpdateInfo?> Check(CancellationToken ct = default)
@@ -105,15 +111,19 @@ public static class Updater
                 if (total > 0) progress.Report((double)read / total);
             }
         }
-        if (sha256 != null)
+        if (sha256 == null)
+            LastVerification = $"{Path.GetFileName(path)}: GitHub listed no checksum, so it couldn't be verified ({DateTime.Now:g}).";
+        else
         {
             await using var f = File.OpenRead(path);
             var hash = Convert.ToHexString(await SHA256.HashDataAsync(f, ct));
             if (!hash.Equals(sha256, StringComparison.OrdinalIgnoreCase))
             {
                 File.Delete(path);
+                LastVerification = $"{Path.GetFileName(path)}: REJECTED, checksum mismatch ({DateTime.Now:g}).";
                 throw new InvalidDataException("The download was damaged (checksum mismatch). Nothing was changed.");
             }
+            LastVerification = $"{Path.GetFileName(path)}: SHA-256 matched GitHub's ({hash[..12]}…, {DateTime.Now:g}).";
         }
     }
 
@@ -129,10 +139,28 @@ public static class Updater
         catch { return false; }
     }
 
-    /// Removes the previous exe left behind by an update.
+    /// Keeps the exe replaced by the last update as MacroHub.previous.exe (the rollback copy).
     public static void CleanupOld()
     {
-        try { File.Delete(ExePath + ".old"); } catch { /* still in use: next start */ }
+        try { if (File.Exists(ExePath + ".old")) File.Move(ExePath + ".old", PreviousPath, true); } catch { /* still in use: next start */ }
         try { File.Delete(ExePath + ".new"); } catch { }
+    }
+
+    /// Swaps back to the rollback copy and starts it (without auto-updating straight back). The caller exits.
+    public static void RollBack()
+    {
+        if (!CanRollBack) throw new InvalidOperationException("There's no previous version to go back to.");
+        var bad = ExePath + ".old";
+        if (File.Exists(bad)) File.Delete(bad);
+        File.Move(ExePath, bad);
+        try { File.Move(PreviousPath, ExePath); }
+        catch { File.Move(bad, ExePath); throw; }
+        Process.Start(new ProcessStartInfo(ExePath, $"--after-update {Environment.ProcessId} --no-auto-update") { UseShellExecute = false });
+    }
+
+    public static async Task<string> HashOfSelf()
+    {
+        await using var f = File.OpenRead(ExePath);
+        return Convert.ToHexString(await SHA256.HashDataAsync(f));
     }
 }

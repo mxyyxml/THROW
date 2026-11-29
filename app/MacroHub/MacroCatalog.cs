@@ -8,6 +8,7 @@ public static class MacroCatalog
     {
         ("Throw Food For Animals", () => new Macros.ThrowFoodForAnimals()),
         ("Fisch", () => new Macros.Fisch()),
+        ("Sol's RNG", () => new Macros.SolsRng()),
     };
 
     public static List<LoadedMacro> Load() => All.Select(a => Load(a.Name, a.Create)).ToList();

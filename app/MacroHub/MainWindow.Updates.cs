@@ -49,7 +49,7 @@ public partial class MainWindow
         SideUpdateText.Text = $"Update to {v}";
         _log.Add(LogLevel.Info, "Updates", $"Update available: {_update.Version}.");
 
-        if (startup && _app.Bool("AutoInstallUpdates") && _engine.State == RunState.Stopped)
+        if (startup && _app.Bool("AutoInstallUpdates") && !App.NoAutoUpdate && _engine.State == RunState.Stopped)
             await InstallUpdate(confirm: false);
         else
             Notify(LogLevel.Info, "Update available", $"MacroHub {v} is ready to install (sidebar or About).", logIt: false);

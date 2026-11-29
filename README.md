@@ -21,6 +21,7 @@ Requires 64-bit Windows 10 or 11. Nothing else is needed; .NET is built in.
 - **Dashboard**: status, controls (Start, Pause/Resume, Restart, Emergency stop), live statistics, a chart, setup progress, the current configuration and recent activity. Every number shown is actually measured; nothing is made up.
 - **Macro settings**: profiles (new, rename, delete, switch), presets, import/export, and grouped settings with switches, sliders, dropdowns and key capture. *Show advanced* reveals the technical options. Nothing changes until you click **Save**, and you're warned before leaving with unsaved changes.
 - **Activity**: a timestamped log with Info/Success/Warning/Error levels, filters, Clear and Export. It can also write a daily file in the logs folder.
+- **Security**: what MacroHub can access, this exe's SHA-256, update verification, rollback to the previous version, and what isn't protected.
 - **App settings**: global hotkeys, theme (Dark/Midnight), accent colour (amber by default), animations (follows Windows by default), start minimized, minimize to tray, notifications, logging and updates.
 - **Automatic updates**: MacroHub checks this project's latest release at startup and every 6 hours. A newer build is downloaded and checked against its SHA-256 checksum. At startup it installs straight away (before any macro runs) and restarts; otherwise you get a notification and an *Update* button in the sidebar. The portable exe updates itself in place; an install in Program Files updates through the installer. Your settings and profiles are kept. You can turn both off in App settings → Updates, and *About → Check for updates* checks on demand.
 - **System tray**: open, start/stop, pause/resume and exit. Closing the window always stops a running macro first; it never keeps running unseen.
@@ -101,6 +102,13 @@ Then equip your rod (or set *Rod hotbar key*), face the water and press F6.
 Tuning (Macro settings → Reel): *Look ahead* (raise for erratic fish, lower if the bar overshoots) and *Dead zone* (lower = tighter, busier steering), or use a preset.
 
 Not built: OpenCV (a colour scan along one line is enough and adds no dependency), an AI screen assistant (it would send screenshots off your PC), separate rod-stat profiles (the bar is measured, so rod stats don't change the steering; use settings profiles for different setups), a bestiary and a live debug page (left for separate requests; the dashboard shows a live reel reading).
+
+## Sol's RNG
+
+Collects items and runs the obby by walking routes you record. Each route must start right after a character reset (Esc, R, Enter) and once you've respawned, because that's the only spot it can reliably start from.
+1. Dashboard → Setup → **Item route 1** → Record, then walk to an item spot and stop on it. Press **F6** to finish. Repeat for up to 8 spots.
+2. Optional: **Obby route**, and in Macro settings → Obby, how often to run it.
+3. Turn on the game's auto roll, then press F6 to start.
 
 ## Adding another game
 1. Add a class implementing `IGameMacro` in `app/MacroHub/Macros/`. Use `ThrowFoodForAnimals.cs` as the example: it declares its settings, calibrations, pickers, presets, statistics and `Step()`.

@@ -60,6 +60,7 @@
                         <RadioButton x:Name="NavDashboard" Style="{StaticResource Nav}" Tag="&#xE9D9;" Content="Dashboard" GroupName="nav" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Tag="&#xE713;" Content="Macro settings" GroupName="nav" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavActivity" Style="{StaticResource Nav}" Tag="&#xE81C;" Content="Activity" GroupName="nav" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavSecurity" Style="{StaticResource Nav}" Tag="&#xE72E;" Content="Security" GroupName="nav" Checked="Nav_Checked"/>
                         <Border Height="1" Background="{DynamicResource Line}" Margin="8,10"/>
                         <RadioButton x:Name="NavApp" Style="{StaticResource Nav}" Tag="&#xE770;" Content="App settings" GroupName="nav" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavAbout" Style="{StaticResource Nav}" Tag="&#xE946;" Content="About" GroupName="nav" Checked="Nav_Checked"/>
@@ -364,6 +365,15 @@
                         </Grid>
                     </Border>
                 </Grid>
+
+                <!-- SECURITY -->
+                <ScrollViewer x:Name="SecurityPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="32,26,32,32" MaxWidth="760" HorizontalAlignment="Left">
+                        <TextBlock Text="Security &amp; privacy" Style="{StaticResource H1}"/>
+                        <TextBlock Text="What MacroHub can do, what it checks, and what it can't protect against." Style="{StaticResource MutedText}" Margin="0,4,0,20"/>
+                        <StackPanel x:Name="SecurityList"/>
+                    </StackPanel>
+                </ScrollViewer>
 
                 <!-- ABOUT -->
                 <ScrollViewer x:Name="AboutPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">

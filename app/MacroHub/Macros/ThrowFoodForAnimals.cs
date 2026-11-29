@@ -501,33 +501,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         ReplayRoute(e, route, pixel ? () => MeterVisible(e) : null);
     }
 
-    /// Plays recorded key presses with their timing; stops early as soon as `arrived` is true.
-    static void ReplayRoute(Engine e, List<RouteEvent> route, Func<bool>? arrived)
-    {
-        var held = new HashSet<string>();
-        var sw = Stopwatch.StartNew();
-        long pausedMs = 0;
-        try
-        {
-            foreach (var ev in route)
-            {
-                while (sw.ElapsedMilliseconds - pausedMs < ev.Ms)
-                {
-                    long before = sw.ElapsedMilliseconds;
-                    e.CheckState();   // blocks while paused / unfocused: don't count that time
-                    pausedMs += Math.Max(0, sw.ElapsedMilliseconds - before - 5);
-                    if (arrived?.Invoke() == true) return;
-                    Thread.Sleep(2);
-                }
-                if (ev.Down) { e.HoldDown(ev.Key); held.Add(ev.Key); }
-                else if (held.Remove(ev.Key)) e.HoldUp(ev.Key);
-            }
-        }
-        finally
-        {
-            foreach (var k in held) e.HoldUp(k);
-        }
-    }
+    static void ReplayRoute(Engine e, List<RouteEvent> route, Func<bool>? arrived) => e.PlayRoute(route, arrived);
 
     /// The spawn whose saved thumbnail matches the current view best, if auto-detect is on and it's a good match;
     /// otherwise the spawn picked on the dashboard. Never replays a route for a spawn we don't recognise.

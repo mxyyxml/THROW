@@ -101,6 +101,7 @@ public partial class MainWindow : Window
             : sender == NavDashboard ? DashboardPage
             : sender == NavSettings ? SettingsPage
             : sender == NavActivity ? ActivityPage
+            : sender == NavSecurity ? SecurityPage
             : sender == NavApp ? (FrameworkElement)AppPage
             : AboutPage;
         if (_page == target) return;
@@ -116,13 +117,14 @@ public partial class MainWindow : Window
 
     void ShowPage(FrameworkElement page)
     {
-        foreach (var p in new FrameworkElement[] { LibraryPage, DashboardPage, SettingsPage, ActivityPage, AppPage, AboutPage })
+        foreach (var p in new FrameworkElement[] { LibraryPage, DashboardPage, SettingsPage, ActivityPage, SecurityPage, AppPage, AboutPage })
             p.Visibility = p == page ? Visibility.Visible : Visibility.Collapsed;
         _page = page;
         if (page == DashboardPage) RefreshDashboard();
         if (page == SettingsPage) BuildMacroSettings();
         if (page == AppPage) BuildAppSettings();
         if (page == LibraryPage) BuildLibrary();
+        if (page == SecurityPage) _ = BuildSecurity();
         Theme.FadeIn(page);
         UpdateTick();
     }
@@ -428,6 +430,7 @@ public partial class MainWindow : Window
         foreach (var nav in new[] { NavSettings, NavActivity }) await Visit(nav);
         await Visit(NavApp, "8-app-settings");
         await Visit(NavAbout, "9-about");
+        await Visit(NavSecurity, "10-security");
         var first = _macros.First(m => m.Macro != null).Macro!;
         OpenMacro(first, navigate: true);
         await Task.Delay(350);

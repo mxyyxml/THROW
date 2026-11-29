@@ -388,6 +388,21 @@ public class FischTests
     }
 }
 
+public class SolsRngTests
+{
+    [Fact]
+    public void Needs_a_valid_item_route_before_starting()
+    {
+        var macro = new Macros.SolsRng();
+        var e = EngineTests.NewEngine(macro, Path.Combine(Path.GetTempPath(), "mh-" + Guid.NewGuid().ToString("N")));
+        Assert.Contains("item route 1", macro.CanStart(e, 0));
+        e.Cfg.Set("Item1", "W+0;W-1200;D+1200;D-1500");
+        Assert.Null(macro.CanStart(e, 0));
+        e.Cfg.Set("ObbyRoute", "broken");
+        Assert.Contains("ObbyRoute", macro.CanStart(e, 0));
+    }
+}
+
 public class CatalogTests
 {
     [Fact]

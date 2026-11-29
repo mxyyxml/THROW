@@ -1,3 +1,15 @@
+# MacroHub 6.0
+
+## New: Sol's RNG
+- Item collection and the obby, done the way the community macro (dolphSol) does them: by walking set paths. You record a route to each item spot (up to 8) and the obby, each starting right after a character reset (Esc → R → Enter), so every replay starts from spawn.
+- Loop: reset → walk to a spot → press the collect key → next spot, then wait for items to respawn. The obby runs every N minutes for its luck buff. Keep the game's own auto roll on while it runs.
+- Not included: rare-aura detection (no published way to detect auras, and the wiki was unreachable) and auto-reconnect.
+
+## Security & privacy page
+- States what MacroHub can do (input only to the focused Roblox window, screen reading of Roblox only, network only to GitHub for updates, no telemetry, its own data folder only), shows whether it's running as administrator and the SHA-256 of this exe, the last update verification, and **what isn't protected**: malware already on your PC, a compromised repository, and game rules.
+- **Rollback**: the version replaced by an update is kept as MacroHub.previous.exe, with a button to go back to it. It won't auto-update straight back.
+- Not added, on purpose: module signing and manifests. Every game is compiled into the exe and nothing downloaded is run except a verified update, so per-module signatures would protect nothing.
+
 # MacroHub 5.1
 
 ## Calibration without a time limit

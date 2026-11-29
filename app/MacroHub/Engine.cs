@@ -279,6 +279,34 @@ public sealed class Engine
         if (Input.IsDown("LButton")) Input.Up("LButton");
     }
 
+    /// Plays recorded key presses with their timing; stops early as soon as `arrived` is true.
+    public void PlayRoute(List<RouteEvent> route, Func<bool>? arrived = null)
+    {
+        var held = new HashSet<string>();
+        var sw = Stopwatch.StartNew();
+        long pausedMs = 0;
+        try
+        {
+            foreach (var ev in route)
+            {
+                while (sw.ElapsedMilliseconds - pausedMs < ev.Ms)
+                {
+                    long before = sw.ElapsedMilliseconds;
+                    CheckState();   // blocks while paused / unfocused: don't count that time
+                    pausedMs += Math.Max(0, sw.ElapsedMilliseconds - before - 5);
+                    if (arrived?.Invoke() == true) return;
+                    Thread.Sleep(2);
+                }
+                if (ev.Down) { HoldDown(ev.Key); held.Add(ev.Key); }
+                else if (held.Remove(ev.Key)) HoldUp(ev.Key);
+            }
+        }
+        finally
+        {
+            foreach (var k in held) HoldUp(k);
+        }
+    }
+
     /// "s:1200, a:300, wait:500" -> steps. "wait" only pauses.
     public static List<(string Key, int Ms)> ParsePath(string s)
     {

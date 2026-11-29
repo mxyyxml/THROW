@@ -28,6 +28,7 @@ public partial class App : Application
         }
         _smoke = e.Args.Contains("--smoketest");
         IsSmokeTest = _smoke;
+        NoAutoUpdate = e.Args.Contains("--no-auto-update");
 
         // started by the updater: let the old version exit (and free the single-instance lock) first
         int u = Array.IndexOf(e.Args, "--after-update");
@@ -83,6 +84,7 @@ public partial class App : Application
     }
 
     public static bool IsSmokeTest { get; private set; }
+    public static bool NoAutoUpdate { get; private set; }
 
     static bool WaitForExit(int pid)
     {
