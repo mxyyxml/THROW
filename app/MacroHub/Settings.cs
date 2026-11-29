@@ -197,8 +197,8 @@ static class AppSettings
     {
         new("StartStopKey", "Global hotkeys", "Start / stop", "F6", SettingKind.Key),
         new("PauseKey", "Global hotkeys", "Pause / resume", "F7", SettingKind.Key),
-        new("CaptureKey", "Global hotkeys", "Capture (calibration)", "Home", SettingKind.Key,
-            "After clicking Calibrate on a setup step, hover the spot in the game and press this. Also finishes a route recording."),
+        new("CaptureKey", "Global hotkeys", "Extra capture key (optional)", "", SettingKind.Key,
+            "The start/stop key (F6) already captures while you calibrate. Set this only if you want a second key for it."),
         new("EmergencyKey", "Global hotkeys", "Emergency stop", "F8", SettingKind.Key,
             "Stops everything and releases every key and mouse button."),
 

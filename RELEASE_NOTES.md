@@ -1,6 +1,7 @@
 # MacroHub 5.1
 
 ## Calibration without a time limit
+- **F6 captures while you calibrate**: after clicking Calibrate, or while recording a route, the start/stop key captures instead of starting the macro. The separate capture key is now an optional extra.
 - Fixed: the capture key didn't work. F12 is reserved by Windows, so the hotkey was refused and the key went to Roblox (which records video). The default is now **Home**, F12 is rejected for every hotkey, and existing F12 settings move to Home automatically.
 - Fisch works without calibration: reel, fish and SHAKE colours and the reel strip position default to values published by the DeepFish macro (numbers only, not code), scaled to the Roblox window. Recapture any of them if detection fails.
 - New **Capture key** (now Home, App settings → Global hotkeys). Click **Calibrate** on a setup step, take as long as you need to hover the spot in the game, then press F12. The 4-second countdown is gone. F12 also finishes a route recording. Each step's instructions now show in the Setup list, and the per-step shortcuts (F9/F10/F11) still work.

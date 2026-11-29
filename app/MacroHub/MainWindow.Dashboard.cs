@@ -90,7 +90,7 @@ public partial class MainWindow
         RestartBtn.IsEnabled = !stopped;
         foreach (var rb in ModeBarButtons()) rb.IsEnabled = stopped;
         DashProfileCombo.IsEnabled = stopped;
-        HotkeyHint.Text = $"{_app.Str("StartStopKey")} start / stop   ·   {_app.Str("PauseKey")} pause   ·   {_app.Str("EmergencyKey")} emergency stop   ·   {CaptureKey} capture — these work while Roblox is in front.";
+        HotkeyHint.Text = $"{_app.Str("StartStopKey")} start / stop (captures while calibrating)   ·   {_app.Str("PauseKey")} pause   ·   {_app.Str("EmergencyKey")} emergency stop — these work while Roblox is in front.";
         RefreshSessionLine();
     }
 
@@ -237,7 +237,9 @@ public partial class MainWindow
     Calibration? _armed;
     CountdownOverlay? _armedOverlay;
 
-    string CaptureKey => _app.Str("CaptureKey");
+    string CaptureKey => _app.Str("StartStopKey");
+
+    bool Capturing => _armed != null || _engine.Macro?.Calibrations.Any(c => c.IsActive?.Invoke() == true) == true;
 
     void Arm(Calibration k)
     {

@@ -221,10 +221,10 @@ public partial class MainWindow : Window
         if (_hotkeys == null) return;
         foreach (var id in _hotkeyIds) _hotkeys.Unregister(id);
         _hotkeyIds.Clear();
-        TryHotkey(_app.Str("StartStopKey"), "Start / stop", ToggleRun);
+        TryHotkey(_app.Str("StartStopKey"), "Start / stop", () => { if (Capturing) OnCaptureKey(); else ToggleRun(); });   // F6 captures while calibrating
         TryHotkey(_app.Str("PauseKey"), "Pause", () => _engine.TogglePause());
         TryHotkey(_app.Str("EmergencyKey"), "Emergency stop", EmergencyStop);
-        TryHotkey(_app.Str("CaptureKey"), "Capture", OnCaptureKey);
+        if (_app.Str("CaptureKey") != "") TryHotkey(_app.Str("CaptureKey"), "Capture", OnCaptureKey);
         if (_engine.Macro != null)
             foreach (var c in _engine.Macro.Calibrations)
                 if (c.HotkeySetting != "" && _engine.Cfg.Str(c.HotkeySetting) != "")
