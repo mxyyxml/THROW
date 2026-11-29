@@ -62,6 +62,12 @@ public sealed class Engine
     public int Mode { get; set; }
     public DateTime? StartedAt { get; private set; }
     public DateTime? StoppedAt { get; private set; }
+
+    /// Status display only: the macro is blocked because Roblox isn't the focused window.
+    public bool WaitingForFocus { get; private set; }
+
+    /// Status display only: why the last run stopped, if it was an error (cleared on Start).
+    public string? LastError { get; private set; }
     public IntPtr OwnWindow { get; set; }
 
     /// Set by a macro step that can work while Roblox is in the background (it borrows focus to click).
@@ -78,6 +84,7 @@ public sealed class Engine
         var err = Macro.CanStart(this, Mode);
         if (err != null) { Log(LogLevel.Warning, err); return false; }
         if (!WaitForWorker()) { Log(LogLevel.Error, "The previous run is still finishing. Try again in a moment."); return false; }
+        LastError = null;
         Macro.Reset();
         AllowBackground = false;
         StartedAt = DateTime.Now; StoppedAt = null;
@@ -138,6 +145,7 @@ public sealed class Engine
         catch (StopException) { }
         catch (Exception e)
         {
+            LastError = e.Message;
             Log(LogLevel.Error, $"{e.GetType().Name}: {e.Message}");
             if (_state != RunState.Stopped) SetState(RunState.Stopped, LogLevel.Error, "Stopped because of an error.");
         }
@@ -167,13 +175,18 @@ public sealed class Engine
         lock (_lock) keys = _held.ToArray();
         foreach (var k in keys) Input.Up(k);
         bool told = false;
-        while (true)
+        try
         {
-            Thread.Sleep(50);
-            if (_state == RunState.Stopped) throw new StopException();
-            if (_state == RunState.Running && RobloxFocused()) break;
-            if (_state == RunState.Running && !told) { Log(LogLevel.Warning, "Waiting for the Roblox window to be focused..."); told = true; }
+            while (true)
+            {
+                Thread.Sleep(50);
+                if (_state == RunState.Stopped) throw new StopException();
+                if (_state == RunState.Running && RobloxFocused()) break;
+                WaitingForFocus = _state == RunState.Running;
+                if (WaitingForFocus && !told) { Log(LogLevel.Warning, "Waiting for the Roblox window to be focused..."); told = true; }
+            }
         }
+        finally { WaitingForFocus = false; }
         foreach (var k in keys) Input.Down(k);
     }
 

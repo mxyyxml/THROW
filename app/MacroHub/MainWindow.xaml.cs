@@ -191,7 +191,7 @@ public partial class MainWindow : Window
 
     void OnTick()
     {
-        if (_page == DashboardPage && _engine.Macro != null) RefreshLive();
+        if (_page == DashboardPage && _engine.Macro != null) { RefreshStatusCard(); RefreshLive(); }
     }
 
     void ToggleRun()
@@ -437,6 +437,11 @@ public partial class MainWindow : Window
         await Task.Delay(350);
         if (DashContent.Visibility != Visibility.Visible) throw new InvalidOperationException("Dashboard didn't open.");
         for (int i = 0; i < first.Modes.Length; i++) { SetMode(i); await Task.Delay(350); Snap($"3-dashboard-{first.Modes[i].ToLower()}"); }
+        Arm(first.Calibrations[0]); await Task.Delay(350); Snap("4-dashboard-calibrating"); Disarm();
+        var (w0, h0) = (Width, Height);
+        Width = MinWidth; Height = MinHeight; await Task.Delay(400); Snap("11-dashboard-min-size");
+        Width = 1600; Height = 1000; await Task.Delay(400); Snap("12-dashboard-large");
+        Width = w0; Height = h0; await Task.Delay(200);
         await Visit(NavSettings, "5-macro-settings");
         await Visit(NavActivity, "6-activity");
         await Visit(NavLibrary, "7-library");

@@ -53,14 +53,14 @@ public partial class MainWindow
     {
         var m = lm.Macro;
         var row = new Grid { Margin = new Thickness(0, 12, 0, 12) };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var glyph = new TextBlock { Text = m?.Glyph ?? "", Style = S("Icon"), FontSize = 18, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
-        glyph.SetResourceReference(TextBlock.ForegroundProperty, m == null ? "Bad" : "Accent");
-        row.Children.Add(glyph);
+        var tile = Monogram(m?.Name ?? lm.Name, 32);
+        tile.VerticalAlignment = VerticalAlignment.Top;
+        row.Children.Add(tile);
 
         var text = new StackPanel { Margin = new Thickness(0, 0, 24, 0) };
         var title = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
@@ -87,10 +87,26 @@ public partial class MainWindow
         Grid.SetColumn(open, 3);
         row.Children.Add(open);
 
+        // the open game gets a thin accent edge, not a bright block
+        var holder = new Border { Child = row, Padding = new Thickness(10, 0, 0, 0), BorderThickness = new Thickness(2, 0, 0, 0) };
+        holder.SetResourceReference(Border.BorderBrushProperty, _engine.Macro == m && m != null ? "Accent" : "Bg");
         var item = new StackPanel();
-        item.Children.Add(row);
+        item.Children.Add(holder);
         item.Children.Add(new Border { Style = S("Divider") });
         return item;
+    }
+
+    /// The game's placeholder image: its initials on a quiet tile. One shape and style for every game.
+    FrameworkElement Monogram(string name, double size)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => new string(w.Where(char.IsLetterOrDigit).ToArray())).Where(w => w.Length > 0).ToList();
+        var initials = words.Count >= 2 ? $"{words[0][0]}{words[1][0]}".ToUpper() : words.Count == 1 ? words[0][..Math.Min(2, words[0].Length)] : "?";
+        var t = new TextBlock { Text = initials, FontSize = size * 0.4, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        t.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        var b = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Child = t };
+        b.SetResourceReference(Border.BackgroundProperty, "Card2");
+        b.SetResourceReference(Border.BorderBrushProperty, "Line");
+        return b;
     }
 
     FrameworkElement Chip(string text, string brush)

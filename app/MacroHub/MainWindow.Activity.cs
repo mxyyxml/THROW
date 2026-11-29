@@ -21,6 +21,7 @@ public partial class MainWindow
     void ApplyLogFilter()
     {
         if (_logView == null) return;
+        LogSearchHint.Visibility = LogSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var min = LogErr.IsChecked == true ? LogLevel.Error : LogWarn.IsChecked == true ? LogLevel.Warning : LogLevel.Info;
         var q = LogSearch.Text.Trim();
         _logView.Filter = o => o is LogEntry e

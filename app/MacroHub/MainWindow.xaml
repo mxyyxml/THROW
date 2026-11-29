@@ -111,7 +111,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="DashIcon" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Accent}"/>
+                                <ContentControl x:Name="DashIcon" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                                     <TextBlock x:Name="DashTitle" Style="{StaticResource H1}"/>
                                     <TextBlock x:Name="DashGame" Style="{StaticResource MutedText}"/>
@@ -185,7 +185,7 @@
                                     <TextBlock Text="Session" Style="{StaticResource Section}"/>
                                     <StackPanel x:Name="StatsPanel"/>
                                     <TextBlock x:Name="ChartTitle" Style="{StaticResource Section}" Margin="0,24,0,8"/>
-                                    <Grid Height="80">
+                                    <Grid x:Name="ChartBox" Height="80">
                                         <Canvas x:Name="ChartCanvas" ClipToBounds="True" SizeChanged="Chart_SizeChanged"/>
                                         <TextBlock x:Name="ChartEmpty" Text="Appears once the macro has run for a while." Style="{StaticResource MutedText}"
                                                    HorizontalAlignment="Left" VerticalAlignment="Center"/>
@@ -287,8 +287,11 @@
                                     <RadioButton x:Name="LogErr" Content="Errors" Style="{StaticResource Segment}" GroupName="logf" Checked="LogFilter_Changed"/>
                                 </StackPanel>
                             </Border>
-                            <TextBox x:Name="LogSearch" Width="240" HorizontalAlignment="Left" Margin="250,0,0,0" TextChanged="LogFilter_Changed"
-                                     ToolTip="Search the log"/>
+                            <Grid Width="240" HorizontalAlignment="Left" Margin="250,0,0,0">
+                                <TextBox x:Name="LogSearch" Padding="30,0,8,0" TextChanged="LogFilter_Changed"/>
+                                <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Muted}" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                                <TextBlock x:Name="LogSearchHint" Text="Search activity" Foreground="{DynamicResource Muted}" Margin="31,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Grid>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button Style="{StaticResource Btn}" Click="ExportLog_Click" Margin="0,0,8,0">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEDE1;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/><TextBlock Text="Export"/></StackPanel>

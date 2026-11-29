@@ -21,7 +21,7 @@ public partial class MainWindow
         if (m == null) return;
         if (_dashBuiltFor != (m, _engine.Mode))
         {
-            DashIcon.Text = m.Glyph;
+            DashIcon.Content = Monogram(m.Name, 40);
             DashTitle.Text = m.Name;
             DashGame.Text = m.Game;
             BuildModeBar();
@@ -77,10 +77,22 @@ public partial class MainWindow
         var m = _engine.Macro;
         if (m == null) return;
         var s = _engine.State;
-        StatusText.Text = s.ToString();
-        StatusDot.Fill = B(s == RunState.Running ? "Green" : s == RunState.Paused ? "Orange" : "Muted");
-        Theme.Pulse(StatusDot, s == RunState.Running);
         bool stopped = s == RunState.Stopped;
+        // one word for what's happening, one muted colour per state; the pulse only while it's actually acting
+        var (status, dot) = Capturing ? ("Calibrating", "Accent")
+            : s == RunState.Running && _engine.WaitingForFocus ? ("Waiting for Roblox", "Orange")
+            : s == RunState.Running ? ("Running", "Green")
+            : s == RunState.Paused ? ("Paused", "Orange")
+            : _engine.LastError != null ? ("Stopped after an error", "Bad")
+            : ("Stopped", "Muted");
+        StatusText.Text = status;
+        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dot);
+        StatusDot.ToolTip = status == "Stopped after an error" ? _engine.LastError : null;
+        Theme.Pulse(StatusDot, s == RunState.Running && !_engine.WaitingForFocus);
+        // no accidental starts: Start only works once setup is complete (the reason shows on hover)
+        var blocked = stopped ? m.CanStart(_engine, _engine.Mode) : null;
+        StartBtn.IsEnabled = blocked == null;
+        StartBtn.ToolTip = blocked;
         StartIcon.Text = stopped ? "" : "";
         StartText.Text = stopped ? "Start" : "Stop";
         StartBtn.Style = S(stopped ? "BtnPrimary" : "BtnDanger");
@@ -90,7 +102,7 @@ public partial class MainWindow
         RestartBtn.IsEnabled = !stopped;
         foreach (var rb in ModeBarButtons()) rb.IsEnabled = stopped;
         DashProfileCombo.IsEnabled = stopped;
-        HotkeyHint.Text = $"{_app.Str("StartStopKey")} start / stop (captures while calibrating)   ·   {_app.Str("PauseKey")} pause   ·   {_app.Str("EmergencyKey")} emergency stop — these work while Roblox is in front.";
+        HotkeyHint.Text = $"{_app.Str("StartStopKey")} start / stop    {_app.Str("PauseKey")} pause    {_app.Str("EmergencyKey")} emergency stop";
         RefreshSessionLine();
     }
 
@@ -208,6 +220,7 @@ public partial class MainWindow
             var name = new TextBlock { Text = k.Label, TextWrapping = TextWrapping.Wrap };
             if (k.Optional && !isDone) name.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             label.Children.Add(name);
+            if (!isDone && k != _nextStep)   // the next step's how-to is already in the box above; done steps need none
             label.Children.Add(new TextBlock
             {
                 Text = k.Instructions + (k.Kind == CalibrationKind.Toggle
@@ -246,6 +259,7 @@ public partial class MainWindow
         Disarm();
         _armed = k;
         _armedOverlay = CountdownOverlay.Waiting(k.Label, k.Instructions, CaptureKey, Disarm);
+        RefreshStatusCard();
     }
 
     void Disarm()
@@ -253,6 +267,7 @@ public partial class MainWindow
         _armedOverlay?.Close();
         _armedOverlay = null;
         _armed = null;
+        if (_engine.Macro != null) RefreshStatusCard();
     }
 
     /// The capture key: captures the armed step, or stops a route recording.
@@ -395,7 +410,8 @@ public partial class MainWindow
         if (m == null) return;
         var (label, values) = m.Series(_engine.Mode);
         ChartTitle.Text = label;
-        ChartEmpty.Visibility = values.Length < 2 ? Visibility.Visible : Visibility.Collapsed;
+        ChartTitle.Visibility = ChartBox.Visibility = values.Length < 2 ? Visibility.Collapsed : Visibility.Visible;   // no empty chart
+        ChartEmpty.Visibility = Visibility.Collapsed;
         double w = ChartCanvas.ActualWidth, h = ChartCanvas.ActualHeight;
         if (values.Length < 2 || w <= 0 || h <= 0) return;
 
