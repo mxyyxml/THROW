@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace MacroHub;
 
-public enum SettingKind { Int, Text, Key, Color, Choice, Path, Bool }
+public enum SettingKind { Int, Text, Key, Color, Choice, Path, Bool, Hotkey }   // Hotkey: keyboard keys only
 
 /// One setting. Hidden = stored but not on the settings page (calibration data, mode...).
 /// Advanced = only shown when "Show advanced" is on. Int settings use Min/Max for the slider and validation.
@@ -94,8 +94,12 @@ public sealed class SettingsStore
         SettingKind.Int => !int.TryParse(v, out var i) ? "must be a whole number"
             : i < d.Min || i > d.Max ? $"must be between {d.Min} and {d.Max}" : null,
         SettingKind.Bool => v is "0" or "1" ? null : "must be on or off",
-        SettingKind.Key => v.Equals("F12", StringComparison.OrdinalIgnoreCase) ? "F12 is reserved by Windows and can't be a hotkey; pick another key"
-            : (v == "" && d.Default == "") || Input.TryVk(v, out _) ? null : "unknown key (examples: F6, S, Space, LButton)",
+        SettingKind.Key => (v == "" && d.Default == "") || Input.TryVk(v, out _) ? null : "unknown key (examples: F6, S, Space, LButton)",
+        // global hotkeys: a mouse button would fire on every click, and Windows reserves F12
+        SettingKind.Hotkey => v == "" && d.Default == "" ? null
+            : v.Equals("F12", StringComparison.OrdinalIgnoreCase) ? "F12 is reserved by Windows and can't be a hotkey; pick another key"
+            : !Input.TryVk(v, out _) ? "unknown key (examples: F6, F9, Home, Insert)"
+            : Input.IsMouse(v) ? "must be a keyboard key, not a mouse button" : null,
         SettingKind.Color => v == "" || Screen.TryParseColor(v, out _) ? null : "must look like #20C040",
         SettingKind.Choice => d.Options.Split('|').Contains(v) ? null : "must be one of: " + d.Options.Replace("|", ", "),
         SettingKind.Path => PathError(v),
@@ -195,11 +199,11 @@ static class AppSettings
 {
     public static readonly SettingDef[] Defs =
     {
-        new("StartStopKey", "Global hotkeys", "Start / stop", "F6", SettingKind.Key),
-        new("PauseKey", "Global hotkeys", "Pause / resume", "F7", SettingKind.Key),
-        new("CaptureKey", "Global hotkeys", "Extra capture key (optional)", "", SettingKind.Key,
+        new("StartStopKey", "Global hotkeys", "Start / stop", "F6", SettingKind.Hotkey),
+        new("PauseKey", "Global hotkeys", "Pause / resume", "F7", SettingKind.Hotkey),
+        new("CaptureKey", "Global hotkeys", "Extra capture key (optional)", "", SettingKind.Hotkey,
             "The start/stop key (F6) already captures while you calibrate. Set this only if you want a second key for it."),
-        new("EmergencyKey", "Global hotkeys", "Emergency stop", "F8", SettingKind.Key,
+        new("EmergencyKey", "Global hotkeys", "Emergency stop", "F8", SettingKind.Hotkey,
             "Stops everything and releases every key and mouse button."),
 
         new("Theme", "Appearance", "Theme", "Dark", SettingKind.Choice, "", "Dark|Midnight"),

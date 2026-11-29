@@ -117,6 +117,7 @@ public partial class MainWindow : Window
 
     void ShowPage(FrameworkElement page)
     {
+        EndKeyCapture(null);
         foreach (var p in new FrameworkElement[] { LibraryPage, DashboardPage, SettingsPage, ActivityPage, SecurityPage, AppPage, AboutPage })
             p.Visibility = p == page ? Visibility.Visible : Visibility.Collapsed;
         _page = page;

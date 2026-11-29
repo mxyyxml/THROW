@@ -45,9 +45,9 @@ public sealed class ThrowFoodForAnimals : IGameMacro
             "What stops the power meter and clicks the x2 prompt. The game uses the left mouse button."),
         new("StartKey", "Controls", "Key before each throw", "", SettingKind.Key,
             "Optional. Leave empty unless your setup needs a key to bring up the meter.", Advanced: true),
-        new("CalibrateMeterKey", "Controls", "Calibrate meter hotkey", "F9", SettingKind.Key),
-        new("RecordRouteKey", "Controls", "Record route hotkey", "F11", SettingKind.Key),
-        new("CalibrateBonusKey", "Controls", "Calibrate x2 prompt hotkey", "F10", SettingKind.Key),
+        new("CalibrateMeterKey", "Controls", "Calibrate meter hotkey", "F9", SettingKind.Hotkey),
+        new("RecordRouteKey", "Controls", "Record route hotkey", "F11", SettingKind.Hotkey),
+        new("CalibrateBonusKey", "Controls", "Calibrate x2 prompt hotkey", "F10", SettingKind.Hotkey),
 
         new("AutoDetectSpawn", "Walk back", "Recognise my spawn automatically", "1", SettingKind.Bool,
             "Compares the view with the thumbnails saved when you recorded each route. Off = always use the spawn picked on the dashboard."),

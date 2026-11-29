@@ -1,3 +1,11 @@
+# MacroHub 6.0.1
+
+## Fixed: hotkeys and calibration stopped working
+- Cause: when setting a key in Settings, the next mouse click anywhere was captured as **LButton** and saved as that hotkey. A global hotkey on the left mouse button fires on every click, or is refused, so Start/Stop and calibration broke. A pending capture also left every hotkey switched off.
+- Hotkeys (start/stop, pause, emergency, capture, calibrate) are now keyboard-only. Any hotkey saved as a mouse button is **reset to its default automatically** when this version starts.
+- A mouse button is only accepted for input settings (like the throw button), and only when you click on the capture button itself. Clicking anywhere else cancels the capture. Leaving the page also cancels it and turns the hotkeys back on.
+- Saving macro settings now refuses a calibration hotkey that clashes with a global hotkey.
+
 # MacroHub 6.0
 
 ## New: Sol's RNG

@@ -23,6 +23,7 @@ public class SettingsTests : TempData
         new("On", "G", "On", "1", SettingKind.Bool),
         new("Key", "G", "Key", "F6", SettingKind.Key),
         new("OptKey", "G", "Optional key", "", SettingKind.Key),
+        new("Hot", "G", "Hotkey", "F6", SettingKind.Hotkey),
         new("Col", "G", "Colour", "", SettingKind.Color),
         new("Pick", "G", "Pick", "a", SettingKind.Choice, Options: "a|b"),
         new("Walk", "G", "Walk", "", SettingKind.Path),
@@ -39,7 +40,10 @@ public class SettingsTests : TempData
     [InlineData("Key", "", false)]
     [InlineData("OptKey", "", true)]
     [InlineData("Key", "NotAKey", false)]
-    [InlineData("Key", "F12", false)]                  // reserved by Windows: RegisterHotKey refuses it
+    [InlineData("Hot", "F12", false)]                  // reserved by Windows: RegisterHotKey refuses it
+    [InlineData("Hot", "LButton", false)]              // a mouse button as a global hotkey fires on every click
+    [InlineData("Hot", "F9", true)]
+    [InlineData("Key", "LButton", true)]               // fine as an input (the throw button)
     [InlineData("Col", "#20C040", true)]
     [InlineData("Col", "green", false)]
     [InlineData("Pick", "b", true)]
@@ -67,6 +71,14 @@ public class SettingsTests : TempData
         var s = new SettingsStore(file, Defs);
         Assert.Equal(100, s.Int("Delay"));            // out of range -> default
         Assert.Equal("x", s.Str("FutureSetting"));     // kept for newer/older versions
+    }
+
+    [Fact]
+    public void A_hotkey_saved_as_a_mouse_button_is_repaired_on_load()
+    {
+        var file = Path.Combine(Dir, "s.json");
+        File.WriteAllText(file, """{ "Hot": "LButton" }""");
+        Assert.Equal("F6", new SettingsStore(file, Defs).Str("Hot"));
     }
 
     [Fact]

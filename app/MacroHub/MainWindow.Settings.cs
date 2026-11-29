@@ -80,6 +80,15 @@ public partial class MainWindow
                 if (d.Advanced && AdvancedToggle.IsChecked != true) AdvancedToggle.IsChecked = true;
                 return false;
             }
+        // a calibration hotkey on the same key as a global one would never fire (Windows gives a key to one hotkey)
+        var global = new[] { "StartStopKey", "PauseKey", "EmergencyKey", "CaptureKey" }.Select(_app.Str).Where(k => k != "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var hotkeys = m.Settings.Where(d => d.Kind == SettingKind.Hotkey && _draft.GetValueOrDefault(d.Key, "") != "").ToList();
+        foreach (var d in hotkeys)
+            if (global.Contains(_draft[d.Key]) || hotkeys.Count(o => o.Key != d.Key && _draft[o.Key].Equals(_draft[d.Key], StringComparison.OrdinalIgnoreCase)) > 0)
+            {
+                SettingsError.Text = $"{d.Label}: {_draft[d.Key]} is already used by another hotkey.";
+                return false;
+            }
         foreach (var d in m.Settings.Where(d => !d.Hidden)) _engine.Cfg.SetNoSave(d.Key, _draft[d.Key]);
         try { _engine.Cfg.Save(); }
         catch (Exception ex) { SettingsError.Text = "Couldn't save: " + ex.Message; return false; }
@@ -337,6 +346,7 @@ public partial class MainWindow
                 return panel;
             }
             case SettingKind.Key:
+            case SettingKind.Hotkey:
             {
                 var panel = new StackPanel { Orientation = Orientation.Horizontal };
                 var btn = new Button { Style = S("Btn"), MinWidth = 140, ToolTip = "Click, then press the key or mouse button to use" };
@@ -386,7 +396,7 @@ public partial class MainWindow
         if (_capture != null) EndKeyCapture(null);
         SuspendHotkeys();   // otherwise pressing e.g. F6 would start the macro instead of being captured
         _capture = (btn, d, done, cancel);
-        btn.Content = "Press a key…  (Esc cancels)";
+        btn.Content = d.Kind == SettingKind.Key ? "Press a key, or click here with a mouse button" : "Press a key…  (Esc cancels)";
         btn.SetResourceReference(Button.BorderBrushProperty, "Accent");
         Keyboard.Focus(this);
     }
@@ -399,14 +409,36 @@ public partial class MainWindow
         if ((key == Key.Back || key == Key.Delete) && _capture!.Value.Def.Default == "") { EndKeyCapture(""); return; }
         var name = key is >= Key.D0 and <= Key.D9 ? ((int)(key - Key.D0)).ToString() : key.ToString();
         if (!Input.TryVk(name, out _)) return;   // e.g. a modifier-only combination; keep waiting
+        if (_capture!.Value.Def.Kind == SettingKind.Hotkey && SettingsStore.Validate(_capture.Value.Def, name) is { } err)
+        {
+            SettingsError.Text = AppSettingsError.Text = $"{_capture.Value.Def.Label}: {err}";   // e.g. F12: keep waiting for another key
+            return;
+        }
         EndKeyCapture(name);
     }
 
+    /// A mouse button is only taken for an input setting (e.g. the throw button), and only when the click is ON the
+    /// capture button. Any other click cancels the capture and goes through normally, so clicking elsewhere can never
+    /// turn a setting into "LButton" (which, as a global hotkey, fired on every click).
     void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (_capture == null) return;
-        e.Handled = true;
-        EndKeyCapture(e.ChangedButton switch { MouseButton.Left => "LButton", MouseButton.Right => "RButton", MouseButton.Middle => "MButton", _ => null });
+        if (_capture is not { } c) return;
+        bool onButton = e.OriginalSource is DependencyObject d && IsInside(d, c.Btn);
+        if (c.Def.Kind == SettingKind.Key && onButton)
+        {
+            e.Handled = true;
+            EndKeyCapture(e.ChangedButton switch { MouseButton.Left => "LButton", MouseButton.Right => "RButton", MouseButton.Middle => "MButton", _ => null });
+            return;
+        }
+        EndKeyCapture(null);
+        if (onButton) e.Handled = true;   // clicking the button again just cancels
+    }
+
+    static bool IsInside(DependencyObject d, DependencyObject parent)
+    {
+        for (var x = d; x != null; x = x is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(x) : LogicalTreeHelper.GetParent(x))
+            if (x == parent) return true;
+        return false;
     }
 
     void EndKeyCapture(string? key)
