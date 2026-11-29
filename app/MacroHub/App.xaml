@@ -114,7 +114,7 @@
                                 <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="b" Property="Opacity" Value="0.4"/>
+                                <Setter TargetName="b" Property="Opacity" Value="0.6"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -124,6 +124,12 @@
         <Style x:Key="BtnPrimary" TargetType="Button" BasedOn="{StaticResource Btn}">
             <Setter Property="Background" Value="{DynamicResource Accent}"/>
             <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource Card2}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="BtnGhost" TargetType="Button" BasedOn="{StaticResource Btn}">
             <Setter Property="Background" Value="Transparent"/>

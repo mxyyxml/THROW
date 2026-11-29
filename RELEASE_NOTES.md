@@ -1,3 +1,15 @@
+# MacroHub 6.1
+
+## Interface polish (reviewed from screenshots of the running app, two passes)
+- The status line says what's actually happening: **Running**, **Paused**, **Calibrating**, **Waiting for Roblox** (Roblox isn't the focused window), **Stopped after an error** (hover for the error) or **Stopped**. The title-bar chip shows calibrating too.
+- **Start stays disabled until setup is complete**, with the reason on hover, so a half-configured macro can't start by accident (F6 still checks the same way). Disabled buttons are neutral grey instead of a dimmed accent.
+- Each game has a consistent **monogram tile** (TF, Fi, SR) instead of three unrelated icons, and the open game is marked in the Library with a thin accent edge.
+- Setup list: the how-to ("Click Calibrate, do it in Roblox, press F6") is said once. Finished steps show just their name, and the next step's instructions aren't repeated under it.
+- The chart only appears once there's data. The hotkey hint is shorter, and the activity search has a placeholder.
+- At the minimum window size, the game title and status line shorten with an ellipsis instead of being cut off.
+
+No macro, detection, hotkey or settings behaviour changed. The two additions are read-only status flags (waiting for focus, last error).
+
 # MacroHub 6.0.1
 
 ## Fixed: hotkeys and calibration stopped working

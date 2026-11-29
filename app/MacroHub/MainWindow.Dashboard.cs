@@ -201,6 +201,12 @@ public partial class MainWindow
             NextStepBtn.Content = _nextStep.Kind == CalibrationKind.Toggle ? (_nextStep.IsActive?.Invoke() == true ? "Stop recording" : "Record") : "Calibrate";
         }
 
+        CalibList.Children.Add(new TextBlock
+        {
+            Text = $"Click Calibrate (or Record), do it in Roblox, then press {CaptureKey}. No time limit.",
+            Style = S("MutedText"), FontSize = 12, Margin = new Thickness(0, 0, 0, 6),
+        });
+
         // the list: one compact line per step, instructions on hover
         foreach (var k in relevant)
         {
@@ -223,10 +229,7 @@ public partial class MainWindow
             if (!isDone && k != _nextStep)   // the next step's how-to is already in the box above; done steps need none
             label.Children.Add(new TextBlock
             {
-                Text = k.Instructions + (k.Kind == CalibrationKind.Toggle
-                        ? $" Click Record, walk it, press {CaptureKey} to finish."
-                        : $" Click Calibrate, hover it in the game, press {CaptureKey}.")
-                    + (hotkey != "" ? $" Shortcut: just hover and press {hotkey}." : ""),
+                Text = k.Instructions + (hotkey != "" ? $" Shortcut: hover and press {hotkey}." : ""),
                 Style = S("MutedText"), FontSize = 12, Margin = new Thickness(0, 2, 0, 0),
             });
             Grid.SetColumn(label, 1);
@@ -259,7 +262,7 @@ public partial class MainWindow
         Disarm();
         _armed = k;
         _armedOverlay = CountdownOverlay.Waiting(k.Label, k.Instructions, CaptureKey, Disarm);
-        RefreshStatusCard();
+        OnStateChanged();
     }
 
     void Disarm()
@@ -267,7 +270,7 @@ public partial class MainWindow
         _armedOverlay?.Close();
         _armedOverlay = null;
         _armed = null;
-        if (_engine.Macro != null) RefreshStatusCard();
+        OnStateChanged();
     }
 
     /// The capture key: captures the armed step, or stops a route recording.

@@ -167,7 +167,7 @@ public partial class MainWindow : Window
                 + string.Join(" · ", ran.Stats(_engine.Mode).Where(x => x.Value != "—").Select(x => $"{x.Label} {x.Value}")));
         }
         _lastState = s;
-        string text = _engine.Macro == null ? "Idle" : s switch
+        string text = _engine.Macro == null ? "Idle" : Capturing ? $"Calibrating · {_engine.Macro.Name}" : s switch
         {
             RunState.Running => $"Running · {_engine.Macro.Name}",
             RunState.Paused => $"Paused · {_engine.Macro.Name}",
