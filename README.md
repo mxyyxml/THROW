@@ -17,8 +17,10 @@ Steps 2–3 are the repetitive part, so that's what this macro does. The other s
 
 ## Setup
 
-1. Install [AutoHotkey v2](https://www.autohotkey.com/).
-2. Put `ThrowMacro.ahk` in a folder and double-click it. On first run it creates `settings.ini` next to the script, and a small status window appears top-left.
+1. Either:
+   - **Portable exe (no install):** on GitHub open **Actions → Build portable exe → latest run**, download the **ThrowMacro-portable** zip, extract it to any folder and run `ThrowMacro.exe`. Windows SmartScreen may warn because the exe is unsigned; choose *More info → Run anyway*.
+   - **Script:** install [AutoHotkey v2](https://www.autohotkey.com/) and double-click `ThrowMacro.ahk`.
+2. On first run it creates `settings.ini` next to the exe/script (keep them in the same folder), and a small status window appears top-left.
 3. In Roblox, stand on the throwing pad so the meter shows.
 4. **Calibrate:** move the mouse over the middle of the green "perfect" zone, at a moment when the moving cursor is *not* on that spot, and press **F9**.
 5. Click back into Roblox and press **F6**.
