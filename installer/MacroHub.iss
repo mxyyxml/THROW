@@ -43,3 +43,5 @@ Name: "{autodesktop}\MacroHub"; Filename: "{app}\MacroHub.exe"; Tasks: desktopic
 
 [Run]
 Filename: "{app}\MacroHub.exe"; Description: "{cm:LaunchProgram,MacroHub}"; Flags: nowait postinstall skipifsilent
+; silent installs come from the in-app updater: start the new version again
+Filename: "{app}\MacroHub.exe"; Flags: nowait runasoriginaluser; Check: WizardSilent

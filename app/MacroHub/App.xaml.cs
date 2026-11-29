@@ -27,6 +27,11 @@ public partial class App : Application
             return;
         }
         _smoke = e.Args.Contains("--smoketest");
+        IsSmokeTest = _smoke;
+
+        // started by the updater: let the old version exit (and free the single-instance lock) first
+        int u = Array.IndexOf(e.Args, "--after-update");
+        bool updated = u >= 0 && u + 1 < e.Args.Length && int.TryParse(e.Args[u + 1], out var oldPid) && WaitForExit(oldPid);
 
         // one MacroHub at a time; starting it again brings the running one to the front
         _single = new Mutex(true, _smoke ? "MacroHub.Smoke" : "MacroHub.SingleInstance", out bool first);
@@ -48,6 +53,7 @@ public partial class App : Application
             var app = AppSettings.Load();
             Theme.Apply(app);
             _log = new ActivityLog(Dispatcher) { ToFile = app.Bool("LogToFile") && !_smoke };
+            Updater.CleanupOld();
 
             await splash.Step("Checking components…", 40);
             try { SelfTest.Run(); }
@@ -64,6 +70,7 @@ public partial class App : Application
             if (_smoke || !app.Bool("StartMinimized")) main.Show();
             splash.Close();
             ListenForSecondInstance(main);
+            if (updated) main.Notify(LogLevel.Success, "Updated", $"MacroHub was updated to {AppInfo.Version}.");
             if (_smoke) await RunSmokeTest(main);
         }
         catch (Exception ex)
@@ -73,6 +80,15 @@ public partial class App : Application
             if (!_smoke) MessageBox.Show("MacroHub couldn't start:\n\n" + ex.Message, "MacroHub", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
+    }
+
+    public static bool IsSmokeTest { get; private set; }
+
+    static bool WaitForExit(int pid)
+    {
+        try { System.Diagnostics.Process.GetProcessById(pid).WaitForExit(15000); }
+        catch (ArgumentException) { /* already gone */ }
+        return true;
     }
 
     void ListenForSecondInstance(MainWindow main)

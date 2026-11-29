@@ -1,3 +1,8 @@
+# MacroHub 4.1
+
+## New in 4.1
+- Automatic updates: checks the latest GitHub release at startup and every 6 hours, verifies the download's SHA-256 checksum, installs and restarts. It installs on its own only at startup, before any macro runs; otherwise it asks first. Settings and profiles are kept. Can be turned off in App settings → Updates.
+
 # MacroHub 4.0
 
 ## New

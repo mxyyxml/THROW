@@ -214,6 +214,11 @@ static class AppSettings
         new("LogToFile", "Logging", "Save the activity log to a file", "1", SettingKind.Bool,
             "Daily files in the logs folder. Useful when asking for help."),
 
+        new("CheckForUpdates", "Updates", "Check for updates automatically", "1", SettingKind.Bool,
+            "At startup and every 6 hours, from the project's GitHub releases."),
+        new("AutoInstallUpdates", "Updates", "Install updates automatically", "1", SettingKind.Bool,
+            "Only when MacroHub starts, before any macro runs. Off = you're asked first."),
+
         new("KeyHoldMs", "Input", "Key / click hold time", "40", Min: 10, Max: 500, Unit: "ms", Advanced: true),
         new("NudgeMouse", "Input", "Nudge the mouse 1 px before clicks", "1", SettingKind.Bool,
             "Roblox can ignore clicks from a mouse that hasn't moved.", Advanced: true),

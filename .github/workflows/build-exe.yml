@@ -49,6 +49,8 @@ jobs:
           $v = (Get-Item dist\MacroHub.exe).VersionInfo
           "$($v.ProductName) $($v.ProductVersion) ($([math]::Round((Get-Item dist\MacroHub.exe).Length / 1MB)) MB)"
           if ($v.ProductName -ne 'MacroHub') { throw 'Version info missing' }
+          # the in-app updater compares this with its own build ("4.1.0+abc1234")
+          Set-Content dist\version.txt $v.ProductVersion -NoNewline -Encoding ascii
 
       - name: Build installer
         shell: pwsh
@@ -82,5 +84,5 @@ jobs:
         run: |
           gh release delete latest --yes --cleanup-tag 2>$null
           $global:LASTEXITCODE = 0
-          gh release create latest dist\MacroHub.exe dist\MacroHub-Setup.exe dist\MacroHub-portable.zip `
+          gh release create latest dist\MacroHub.exe dist\MacroHub-Setup.exe dist\MacroHub-portable.zip dist\version.txt `
             --target $env:GITHUB_SHA --latest --title "MacroHub (latest build)" --notes-file RELEASE_NOTES.md

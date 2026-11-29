@@ -87,6 +87,7 @@ public partial class MainWindow : Window
         else NavLibrary.IsChecked = true;
         OnStateChanged();
         _log.Add(LogLevel.Info, "MacroHub", $"MacroHub {AppInfo.Version} ready. {_macros.Count(m => m.Macro != null)} macro(s) loaded.");
+        StartUpdateChecks();
     }
 
     // ------------------------------------------------------------ navigation

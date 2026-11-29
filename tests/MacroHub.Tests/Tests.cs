@@ -244,6 +244,40 @@ public class ScreenTests
     }
 }
 
+public class UpdaterTests
+{
+    [Theory]
+    [InlineData("4.1.0+abc1234", "4.0.0+def5678", true)]    // higher version
+    [InlineData("4.0.0+abc1234", "4.1.0+def5678", false)]   // never downgrade
+    [InlineData("4.1.0+abc1234", "4.1.0+def5678", true)]    // same version, newer CI build
+    [InlineData("4.1.0+abc1234", "4.1.0+abc1234", false)]   // identical
+    [InlineData("4.1.0+abc1234", "4.1.0", false)]           // local dev build: don't replace it
+    [InlineData("garbage", "4.1.0+abc1234", false)]
+    public void Decides_what_is_newer(string remote, string local, bool newer) =>
+        Assert.Equal(newer, Updater.IsNewer(remote, local));
+
+    [Fact]
+    public void Reads_assets_and_checksums_from_the_release()
+    {
+        const string json = """
+        { "assets": [
+          { "name": "version.txt", "browser_download_url": "https://x/version.txt" },
+          { "name": "MacroHub.exe", "browser_download_url": "https://x/MacroHub.exe", "digest": "sha256:ABC" },
+          { "name": "MacroHub-Setup.exe", "browser_download_url": "https://x/MacroHub-Setup.exe", "digest": null }
+        ] }
+        """;
+        var (versionUrl, info) = Updater.ParseRelease(json);
+        Assert.Equal("https://x/version.txt", versionUrl);
+        Assert.Equal("https://x/MacroHub.exe", info.ExeUrl);
+        Assert.Equal("ABC", info.ExeSha256);
+        Assert.Null(info.SetupSha256);
+    }
+
+    [Fact]
+    public void A_release_without_the_exe_is_rejected() =>
+        Assert.Throws<InvalidDataException>(() => Updater.ParseRelease("""{ "assets": [ { "name": "version.txt", "browser_download_url": "u" } ] }"""));
+}
+
 public class CatalogTests
 {
     [Fact]
