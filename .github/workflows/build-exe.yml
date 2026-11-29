@@ -15,10 +15,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Invoke-WebRequest https://www.autohotkey.com/download/ahk-v2.zip -OutFile ahk.zip
+          # autohotkey.com puts CI runners behind a Cloudflare challenge, so use GitHub releases
+          gh release download -R AutoHotkey/AutoHotkey --pattern "AutoHotkey_2*.zip" --output ahk.zip
           Expand-Archive ahk.zip -DestinationPath ahk
           gh release download -R AutoHotkey/Ahk2Exe --pattern "*.zip" --output ahk2exe.zip
           Expand-Archive ahk2exe.zip -DestinationPath ahk2exe
+          Get-ChildItem ahk, ahk2exe -Name
 
       - name: Compile
         shell: pwsh
