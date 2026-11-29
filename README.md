@@ -1,0 +1,74 @@
+# Throw Food For Animals – throw macro (AutoHotkey v2)
+
+Automates the repetitive **throw** step. It uses only normal mouse and keyboard input:
+no injection, no memory reading, no client changes.
+
+## What the game loop is (from community guides, Nov 2026)
+
+1. Train **Throw Power** on the pull-up bar at your base. Reps happen on their own while you stand there, so it already works AFK. A bonus pop-up appears every few seconds that you can click for extra reps.
+2. Stand on the throwing pad. A **power meter (0–20)** shows, and its cursor moves up and down. **Click** to stop it. A stop in the green zone at the top (about 20) gives "PERFECT" (+~20 power), and just below gives "GREAT".
+3. The food flies further with more power, and animals in the zone it lands in come for it and join your collection.
+4. Put your best animals in your base pen. They earn cash every second, offline too.
+5. Buy better food at the Food Shop (press **EQUIP** after you buy it), buy pen upgrades, and repeat.
+
+Steps 2–3 are the repetitive part, so that's what this macro does. The other steps are occasional menu decisions, and the bar already trains by itself.
+
+**Not confirmed by any source:** the exact PC input for the meter. The guides say "click"/"tap", so the default is a left click, but `ThrowKey` and `StartKey` are configurable. Check in game before you leave it running.
+
+## Setup
+
+1. Install [AutoHotkey v2](https://www.autohotkey.com/).
+2. Put `ThrowMacro.ahk` in a folder and double-click it. On first run it creates `settings.ini` next to the script, and a small status window appears top-left.
+3. In Roblox, stand on the throwing pad so the meter shows.
+4. **Calibrate:** move the mouse over the middle of the green "perfect" zone, at a moment when the moving cursor is *not* on that spot, and press **F9**.
+5. Click back into Roblox and press **F6**.
+
+If Roblox runs as administrator, run the script as administrator too, or it won't get the hotkeys.
+
+## Hotkeys
+
+| Key | Action |
+|-----|--------|
+| F6 | Start / stop (stops within about 10 ms and releases any held key) |
+| F7 | Pause / resume |
+| F8 | Exit the script |
+| F9 | Calibrate the meter pixel (while not running) |
+
+The macro also waits by itself whenever Roblox isn't the focused window, so it never clicks into other programs.
+
+## How it decides when to click
+
+- `MeterMode=pixel` (default, the reliable one): it waits until the calibrated pixel shows the green colour (the meter is up), then waits until that colour changes (the cursor is on it), then clicks. This doesn't depend on lag or frame rate.
+- `MeterMode=timed`: it clicks a fixed `TimedClickDelay` ms after each cycle starts. Use this only if pixel detection doesn't work for your setup.
+
+## Customising timings
+
+Click **Edit settings** in the status window, change a value, save, then click **Reload settings**. You don't need to restart Roblox. All times are in milliseconds.
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `AfterThrowDelay` | 2500 | Wait after a throw (food flight, catch, meter reset) |
+| `BetweenThrowsDelay` | 500 | Extra pause before the next cycle |
+| `MeterAppearTimeout` | 8000 | Max wait for the meter to appear; counts as a miss after |
+| `MeterHitTimeout` | 4000 | Max wait for the cursor to reach the green zone |
+| `TimedClickDelay` | 1200 | Timed mode only: delay before the click |
+| `KeyHoldMs` | 40 | How long each click/key is held down |
+| `PixelPollMs` | 5 | How often the pixel is checked |
+| `ColorVariation` | 40 | Colour tolerance (0–255); raise it if the green flickers |
+| `MaxFailures` | 5 | Consecutive misses before it pauses itself |
+| `ThrowKey` | LButton | Input that stops the meter |
+| `StartKey` | *(empty)* | Optional key pressed before each throw, if your setup needs one |
+| `NudgeMouse` | 1 | Moves the mouse 1 px before clicking (Roblox sometimes ignores still-mouse clicks) |
+| `RequireRobloxFocus` | 1 | Only act while Roblox is the active window |
+
+**Tuning tips**
+- You get "GREAT" instead of "PERFECT" because the click is late. Calibrate a few pixels further along the cursor's path, *before* the green zone's centre.
+- It keeps pausing with "Too many misses": recalibrate, because the meter moved, you changed resolution, or the green was captured with the cursor on it. Or raise `MeterAppearTimeout`.
+- It throws again before the meter has reset: raise `AfterThrowDelay`.
+
+## Anti-stuck behaviour
+
+- Every wait has a timeout, so it never blocks forever.
+- After `MaxFailures` misses in a row it pauses itself and tells you why.
+- Any error stops the loop cleanly, shows the message in the window and releases held keys.
+- Keys are also released on stop, pause and exit.
