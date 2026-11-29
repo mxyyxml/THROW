@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write   # to publish the exe as a release
+
 jobs:
   build:
     runs-on: windows-latest
@@ -43,3 +46,15 @@ jobs:
         with:
           name: ThrowMacro-portable
           path: dist/
+
+      # Replace the "latest" release so releases/latest/download/ThrowMacro.exe always has the newest build
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag 2>$null
+          $global:LASTEXITCODE = 0
+          gh release create latest dist\ThrowMacro.exe --target $env:GITHUB_SHA --latest `
+            --title "ThrowMacro (latest build)" `
+            --notes "Download ThrowMacro.exe, put it in its own folder and double-click it. No install needed. Built from $env:GITHUB_SHA."
