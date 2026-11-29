@@ -1,5 +1,8 @@
 # Throw Food For Animals – throw macro (AutoHotkey v2)
 
+> **Just want to run it?** Download **[ThrowMacro.exe](https://github.com/mxyyxml/THROW/raw/claude/sweet-shannon-o50ygi/ThrowMacro.exe)**, put it in its own folder and double-click it.
+> The `.ahk` file is the source code and the `.yml` file is the build recipe. You don't need either.
+
 Automates the repetitive **throw** step. It uses only normal mouse and keyboard input:
 no injection, no memory reading, no client changes.
 
