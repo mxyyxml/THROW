@@ -7,6 +7,7 @@ public static class MacroCatalog
     static readonly (string Name, Func<IGameMacro> Create)[] All =
     {
         ("Throw Food For Animals", () => new Macros.ThrowFoodForAnimals()),
+        ("Fisch", () => new Macros.Fisch()),
     };
 
     public static List<LoadedMacro> Load() => All.Select(a => Load(a.Name, a.Create)).ToList();

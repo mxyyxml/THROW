@@ -90,6 +90,21 @@ Roblox only accepts game input while its window is focused, and it pauses itself
 - "Couldn't recognise the spawn": lower *Spawn match needed* (Advanced), or re-record that spawn's route from where you actually appear.
 - Laggy game: apply the **Laggy PC / server** preset in Macro settings.
 
+## Fisch
+
+How the game works (fisch.wiki, Sept–Nov 2026): hold to cast and release; SHAKE buttons appear at random spots while you wait (they only speed up the bite, and aren't needed with 100 %+ lure speed); then the reel minigame shows a white **control bar** and a dark-grey **fish line**. Holding moves the bar right and it drifts left on its own. Keep the fish in the bar until the progress bar below fills; if progress empties the line snaps. A higher **Control** stat makes the bar wider; MacroHub measures the bar on screen, so it adapts to any rod.
+
+Setup (Dashboard → Setup). Start a reel by hand once and calibrate during it:
+1. **Reel track: left end** and **right end**: hover each end of the track the bar slides along, at its vertical middle.
+2. **Control bar colour** (hover the white bar) and **fish line colour** (hover the grey line).
+3. Optional: **progress bar** (hover its filled part) so catches and lost fish can be told apart, and the **SHAKE button** colour.
+
+Then equip your rod (or set *Rod hotbar key*), face the water and press F6.
+
+Tuning (Macro settings → Reel): *Look ahead* (raise for erratic fish, lower if the bar overshoots) and *Dead zone* (lower = tighter, busier steering), or use a preset.
+
+Not built: OpenCV (a colour scan along one line is enough and adds no dependency), an AI screen assistant (it would send screenshots off your PC), separate rod-stat profiles (the bar is measured, so rod stats don't change the steering; use settings profiles for different setups), a bestiary and a live debug page (left for separate requests; the dashboard shows a live reel reading).
+
 ## Adding another game
 1. Add a class implementing `IGameMacro` in `app/MacroHub/Macros/`. Use `ThrowFoodForAnimals.cs` as the example: it declares its settings, calibrations, pickers, presets, statistics and `Step()`.
 2. List it in `MacroCatalog.cs`.

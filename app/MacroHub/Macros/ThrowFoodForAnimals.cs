@@ -226,15 +226,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
     static int SpawnIndex(SettingsStore c) => Math.Clamp(c.Int("Spawn"), 0, Spawns - 1);
     static string RouteKey(SettingsStore c) => "Route" + SpawnIndex(c);
 
-    static void CapturePoint(Engine e, string prefix, string label)
-    {
-        Native.GetCursorPos(out var p);
-        var color = Screen.Pixel(p.X, p.Y);
-        e.Cfg.SetNoSave(prefix + "X", p.X.ToString());
-        e.Cfg.SetNoSave(prefix + "Y", p.Y.ToString());
-        e.Cfg.Set(prefix + "Color", Screen.ToHex(color));
-        e.Log(LogLevel.Success, $"{label} saved ({p.X},{p.Y} {Screen.ToHex(color)}).");
-    }
+    static void CapturePoint(Engine e, string prefix, string label) => e.CaptureCursorPoint(prefix, label);
 
     /// Slot numbers from "2,1,4" (valid, distinct, in order).
     public static List<int> ParseOrder(string s)

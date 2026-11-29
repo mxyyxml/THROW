@@ -278,6 +278,105 @@ public class UpdaterTests
         Assert.Throws<InvalidDataException>(() => Updater.ParseRelease("""{ "assets": [ { "name": "version.txt", "browser_download_url": "u" } ] }"""));
 }
 
+public class FischTests
+{
+    const int White = 0xF0F0F0, Grey = 0x505050, Track = 0x202020, Green = 0x40C060;
+
+    static int[] Row(int w, int barL, int barR, int fish)
+    {
+        var row = Enumerable.Repeat(Track, w).ToArray();
+        for (int x = barL; x <= barR; x++) row[x] = White;
+        for (int x = fish - 1; x <= fish + 1; x++) row[x] = Grey;   // 3 px fish line drawn over the bar
+        return row;
+    }
+
+    [Fact]
+    public void Finds_fish_and_bar_on_the_reel_strip()
+    {
+        var f = Macros.Fisch.DetectReel(Row(401, 100, 220, 160), 401, Grey, White, 20);
+        Assert.True(f.HasBar);
+        Assert.InRange(f.BarLeft, 0.249, 0.251);
+        Assert.InRange(f.BarRight, 0.549, 0.551);
+        Assert.InRange(f.Fish!.Value, 0.399, 0.401);
+        Assert.True(f.FishInBar);
+    }
+
+    [Fact]
+    public void No_bar_means_no_reel()
+    {
+        var f = Macros.Fisch.DetectReel(Enumerable.Repeat(Track, 300).ToArray(), 300, Grey, White, 20);
+        Assert.False(f.HasBar);
+        Assert.Null(f.Fish);
+    }
+
+    [Fact]
+    public void Fish_outside_the_bar_is_seen()
+    {
+        var f = Macros.Fisch.DetectReel(Row(401, 10, 100, 300), 401, Grey, White, 20);
+        Assert.False(f.FishInBar);
+    }
+
+    [Fact]
+    public void Progress_fraction()
+    {
+        var row = Enumerable.Repeat(Track, 200).ToArray();
+        for (int x = 0; x < 150; x++) row[x] = Green;
+        Assert.InRange(Macros.Fisch.ProgressFraction(row, 200, Green, 20), 0.74, 0.76);
+    }
+
+    /// Physics model of the minigame (bar with momentum, hold pushes right, gravity pulls left) used to tune and
+    /// guard the controller. Not the real game: it proves the steering logic, not the in-game result.
+    static double Simulate(bool jumpyFish, double barWidth, int seed)
+    {
+        var rnd = new Random(seed);
+        var ctl = new Macros.Fisch.ReelController();
+        double pos = 0, vel = 0, fx = 0.5, target = 0.5, t = 0, dt = 1 / 60.0;
+        int inside = 0, n = (int)(20 / dt);
+        for (int i = 0; i < n; i++)
+        {
+            t += dt;
+            if (!jumpyFish) fx = 0.5 + 0.35 * Math.Sin(t * 1.7) + 0.08 * Math.Sin(t * 5.3);
+            else
+            {
+                if (rnd.NextDouble() < dt * 1.2) target = 0.08 + rnd.NextDouble() * 0.84;
+                fx += (target - fx) * Math.Min(1, 3.5 * dt);
+            }
+            bool hold = ctl.Decide(new Macros.Fisch.ReelFrame(fx, pos, pos + barWidth), (long)(t * 1000));
+            vel += (hold ? 2.2 : -2.2) * dt;
+            vel *= 0.985;
+            pos += vel * dt;
+            if (pos < 0) { pos = 0; vel = Math.Max(0, vel); }
+            if (pos > 1 - barWidth) { pos = 1 - barWidth; vel = Math.Min(0, vel); }
+            if (fx >= pos && fx <= pos + barWidth) inside++;
+        }
+        return inside / (double)n;
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    [InlineData(true, 3)]
+    public void Controller_keeps_the_fish_in_the_bar_in_simulation(bool jumpy, int seed)
+    {
+        double inside = Simulate(jumpy, 0.3, seed);
+        Console.WriteLine($"fish inside the bar {inside:P0} (jumpy {jumpy}, seed {seed})");
+        Assert.True(inside > 0.75, $"only {inside:P0} inside");
+    }
+
+    [Fact]
+    public void Needs_the_reel_calibrated_before_starting()
+    {
+        var macro = new Macros.Fisch();
+        var e = EngineTests.NewEngine(macro, Path.Combine(Path.GetTempPath(), "mh-" + Guid.NewGuid().ToString("N")));
+        Assert.Contains("left end", macro.CanStart(e, 0));
+        foreach (var (p, x) in new[] { ("ReelLeft", 100), ("ReelRight", 120), ("Bar", 0), ("Fish", 0) })
+        { e.Cfg.Set(p + "X", x.ToString()); e.Cfg.Set(p + "Y", "500"); e.Cfg.Set(p + "Color", "#F0F0F0"); }
+        Assert.Contains("right end", macro.CanStart(e, 0));          // ends too close together
+        e.Cfg.Set("ReelRightX", "600");
+        Assert.Null(macro.CanStart(e, 0));
+    }
+}
+
 public class CatalogTests
 {
     [Fact]

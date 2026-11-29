@@ -198,6 +198,34 @@ public sealed class Engine
         }
     }
 
+    /// Calibration helper: saves the cursor position and the colour under it as {prefix}X / Y / Color.
+    public void CaptureCursorPoint(string prefix, string label)
+    {
+        Native.GetCursorPos(out var p);
+        var color = Screen.Pixel(p.X, p.Y);
+        Cfg.SetNoSave(prefix + "X", p.X.ToString());
+        Cfg.SetNoSave(prefix + "Y", p.Y.ToString());
+        Cfg.Set(prefix + "Color", Screen.ToHex(color));
+        Log(LogLevel.Success, $"{label} saved ({p.X},{p.Y} {Screen.ToHex(color)}).");
+    }
+
+    /// Screen position of a patch of this colour in the Roblox window (ignoring MacroHub's own window), or null.
+    public (int X, int Y)? FindInRoblox(int color, int tol, int minPixels)
+    {
+        var hwnd = RobloxWindow();
+        if (hwnd == IntPtr.Zero || Native.IsIconic(hwnd)) return null;
+        Native.GetClientRect(hwnd, out var cr);
+        int w = cr.Right - cr.Left, h = cr.Bottom - cr.Top;
+        if (w <= 0 || h <= 0) return null;
+        var o = new Native.POINT();
+        Native.ClientToScreen(hwnd, ref o);
+        var buf = Screen.Capture(o.X, o.Y, w, h, Screen.Buffer(w * h));
+        var own = OwnWindowRect();
+        var hit = Screen.FindBlob(buf, w, h, color, tol, minPixels,
+            (x, y) => o.X + x >= own.Left && o.X + x < own.Right && o.Y + y >= own.Top && o.Y + y < own.Bottom);
+        return hit is { } p ? (o.X + p.X, o.Y + p.Y) : null;
+    }
+
     public Native.RECT OwnWindowRect()
     {
         Native.GetWindowRect(OwnWindow, out var r);

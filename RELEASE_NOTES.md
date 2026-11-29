@@ -1,3 +1,16 @@
+# MacroHub 5.1
+
+## New: Fisch
+A second macro in the Library, separate from Throw Food For Animals (which is unchanged).
+- **Cast**: holds the cast button for a set time, the same cast every time. Cast power only changes distance (fisch.wiki).
+- **Bite**: watches for the reel minigame and clicks **SHAKE** buttons wherever they appear (found by colour). A button still in the same place after two clicks counts as missed.
+- **Reel**: reads one line across the minigame track about 60 times a second, finds the white control bar and the grey fish line, and holds or releases to keep the fish in the bar. It steers on where both are *heading* (look-ahead), which beat reacting to current positions in a physics simulation (81–96 % vs 69–87 % of the time inside the bar).
+- **Result**: catch or lost is read from the progress bar (if calibrated). "Perfect (as detected)" means MacroHub never saw the fish leave the bar, which isn't the game's own judgement.
+- Session numbers: casts, catches, lost, success rate, unknown results, SHAKE clicks and misses, no-bite casts, average reel and cycle time, and a live reel reading.
+- Everything on screen is calibrated (no fixed coordinates), and presets are available for erratic fish, small control bars and calm fish.
+
+Not tested in Roblox. See README → Fisch.
+
 # MacroHub 5.0
 
 ## Redesign
