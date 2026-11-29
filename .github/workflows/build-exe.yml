@@ -22,6 +22,14 @@ jobs:
           Expand-Archive ahk2exe.zip -DestinationPath ahk2exe
           Get-ChildItem ahk, ahk2exe -Name
 
+      - name: Check script for errors
+        shell: pwsh
+        run: |
+          $p = Start-Process ahk\AutoHotkey64.exe -Wait -PassThru -RedirectStandardOutput validate.txt `
+            -ArgumentList '/ErrorStdOut', '/validate', 'ThrowMacro.ahk'
+          Get-Content validate.txt
+          if ($p.ExitCode -ne 0) { throw "Script has errors ($($p.ExitCode))" }
+
       - name: Compile
         shell: pwsh
         run: |

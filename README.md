@@ -27,6 +27,13 @@ Steps 2–3 are the repetitive part, so that's what this macro does. The other s
 
 If Roblox runs as administrator, run the script as administrator too, or it won't get the hotkeys.
 
+## Modes
+
+Pick the mode in the dropdown of the status window, while the macro is stopped.
+
+- **Throw (perfect meter):** stand on the throwing pad and calibrate with **F9** (see above). The macro waits for the green zone to show, then clicks the moment the cursor touches it. While it waits for the meter, it clicks once every `SkipClickInterval` ms to get past "tap to skip"/"tap to continue" screens; set that to `0` to turn this off.
+- **Train (bar + 2x bonus):** stand on the pull-up bar; reps are automatic. When the 2x bonus pop-up shows, hover its main colour and press **F10** once. After that the macro scans the Roblox window for that colour and clicks it every time it appears. If it clicks things that aren't the pop-up, pick a more unusual part of the pop-up or lower `BonusVariation`. If it misses pop-ups, raise it.
+
 ## Hotkeys
 
 | Key | Action |
@@ -35,6 +42,7 @@ If Roblox runs as administrator, run the script as administrator too, or it won'
 | F7 | Pause / resume |
 | F8 | Exit the script |
 | F9 | Calibrate the meter pixel (while not running) |
+| F10 | Calibrate the 2x bonus pop-up colour (while not running) |
 
 The macro also waits by itself whenever Roblox isn't the focused window, so it never clicks into other programs.
 
@@ -55,7 +63,11 @@ Click **Edit settings** in the status window, change a value, save, then click *
 | `MeterHitTimeout` | 4000 | Max wait for the cursor to reach the green zone |
 | `TimedClickDelay` | 1200 | Timed mode only: delay before the click |
 | `KeyHoldMs` | 40 | How long each click/key is held down |
-| `PixelPollMs` | 5 | How often the pixel is checked |
+| `PixelPollMs` | 0 | Pause between pixel checks; 0 = as fast as possible (best for PERFECT) |
+| `SkipClickInterval` | 1000 | Click this often to skip "tap to continue" screens while waiting for the meter; 0 = off |
+| `BonusVariation` | 20 | Train mode: colour tolerance for the 2x pop-up |
+| `TrainPollMs` | 100 | Train mode: how often the screen is scanned for the pop-up |
+| `BonusCooldown` | 800 | Train mode: wait after clicking a pop-up so it isn't clicked twice |
 | `ColorVariation` | 40 | Colour tolerance (0–255); raise it if the green flickers |
 | `MaxFailures` | 5 | Consecutive misses before it pauses itself |
 | `ThrowKey` | LButton | Input that stops the meter |
