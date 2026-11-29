@@ -679,7 +679,8 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         Native.ClientToScreen(hwnd, ref origin);
         var buf = Screen.Buffer(w * h);
         Func<int, int, bool> skip = (_, _) => false;
-        if (e.AllowBackground)
+        // PrintWindow makes DirectX games flicker, so only use it while Roblox is actually behind another window
+        if (e.AllowBackground && !Native.ForegroundIs(e.Hub.Str("RobloxProcess")))
         {
             if (!Screen.CaptureWindow(hwnd, w, h, buf))
                 throw new InvalidOperationException("Can't read Roblox in the background on this PC. Turn off \"Let me use my PC while training\".");

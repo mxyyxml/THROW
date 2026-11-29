@@ -53,7 +53,8 @@ public static class Fingerprint
         int w = cr.Right - cr.Left, h = cr.Bottom - cr.Top;
         if (w < Cols || h < Rows) return Array.Empty<byte>();
         var buf = Screen.Buffer(w * h);
-        if (!Screen.CaptureWindow(hwnd, w, h, buf))
+        // read the screen while Roblox is in front; PrintWindow (which makes DirectX games flicker) only when it isn't
+        if (Native.ForegroundIs(e.Hub.Str("RobloxProcess")) || !Screen.CaptureWindow(hwnd, w, h, buf))
         {
             var o = new Native.POINT();
             Native.ClientToScreen(hwnd, ref o);

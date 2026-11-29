@@ -1,6 +1,7 @@
 # MacroHub 4.4
 
 ## New in 4.4
+- Fixed: the screen flashed while training. Background mode now reads Roblox the normal way whenever it's in front and only uses the flicker-prone background capture while Roblox is behind another window.
 - Faster screen checks: pixel reads reuse one set of drawing objects instead of creating three per read (measured in CI, see the test log). Arrival checks look every 10 ms instead of 50 ms.
 - Speed profile (Balanced / Fast / Maximum) in Macro settings scales every 'wait after' delay. Safety timeouts are never shortened.
 - Progression dashboard: bars bought and average cycle time (measured).
