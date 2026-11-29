@@ -120,6 +120,11 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="BtnPrimary" TargetType="Button" BasedOn="{StaticResource Btn}">
             <Setter Property="Background" Value="{DynamicResource Accent}"/>

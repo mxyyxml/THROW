@@ -174,7 +174,7 @@ public partial class MainWindow : Window
             _ => "Ready",
         };
         GlobalStatusText.Text = text;
-        GlobalDot.Fill = B(s == RunState.Running ? "Green" : s == RunState.Paused ? "Orange" : "Muted");
+        GlobalDot.Fill = B(Capturing ? "Accent" : s == RunState.Running ? "Green" : s == RunState.Paused ? "Orange" : "Muted");
         Theme.Pulse(GlobalDot, s == RunState.Running);
 
 
