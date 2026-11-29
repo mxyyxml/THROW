@@ -32,6 +32,38 @@ static class Screen
         return buf;
     }
 
+    /// Copies a window's client area even when it's behind other windows (not when minimized).
+    /// Returns false if the window draws nothing this way (all black).
+    public static bool CaptureWindow(IntPtr hwnd, int w, int h, int[] buf)
+    {
+        var wdc = Native.GetDC(hwnd);
+        var mem = Native.CreateCompatibleDC(wdc);
+        var bmp = Native.CreateCompatibleBitmap(wdc, w, h);
+        try
+        {
+            var old = Native.SelectObject(mem, bmp);
+            Native.PrintWindow(hwnd, mem, 0x1 | 0x2);   // PW_CLIENTONLY | PW_RENDERFULLCONTENT (needed for DirectX)
+            Native.SelectObject(mem, old);
+            var bi = new Native.BITMAPINFOHEADER { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
+            Native.GetDIBits(mem, bmp, 0, (uint)h, buf, ref bi, 0);
+        }
+        finally
+        {
+            Native.DeleteObject(bmp);
+            Native.DeleteDC(mem);
+            Native.ReleaseDC(hwnd, wdc);
+        }
+        for (int i = 0; i < w * h; i += 97)
+            if ((buf[i] & 0xFFFFFF) != 0) return true;
+        return false;
+    }
+
+    public static int[] Buffer(int size)
+    {
+        if (_buf.Length < size) _buf = new int[size];
+        return _buf;
+    }
+
     public static bool Match(int a, int b, int tol)
     {
         for (int s = 0; s < 24; s += 8)
@@ -46,13 +78,11 @@ static class Screen
 
     public static string ToHex(int c) => $"#{c & 0xFFFFFF:X6}";
 
-    /// Finds a patch of at least minPixels pixels of this colour inside the rectangle and returns
-    /// its centre in screen coordinates. Pixels inside `exclude` (our own window) are ignored.
-    public static (int X, int Y)? FindBlob(int left, int top, int w, int h, int color, int tol, int minPixels, Native.RECT exclude)
+    /// Finds a patch of at least minPixels pixels of this colour in a captured w*h image and returns
+    /// its centre (image coordinates). `skip(x, y)` = true ignores a pixel (e.g. our own window).
+    public static (int X, int Y)? FindBlob(int[] buf, int w, int h, int color, int tol, int minPixels, Func<int, int, bool> skip)
     {
         if (w <= 0 || h <= 0) return null;
-        if (_buf.Length < w * h) _buf = new int[w * h];
-        Capture(left, top, w, h, _buf);
         const int R = 120;   // a pop-up is at most ~240px wide
         var rejected = new List<(int X0, int Y0, int X1, int Y1)>();
         for (int y = 0; y < h; y += 2)
@@ -65,17 +95,12 @@ static class Screen
                 for (int yy = y; yy <= y1; yy++)
                     for (int xx = x0; xx <= x1; xx++)
                         if (Usable(xx, yy)) { sx += xx; sy += yy; n++; }
-                if (n >= minPixels) return (left + (int)(sx / n), top + (int)(sy / n));
+                if (n >= minPixels) return ((int)(sx / n), (int)(sy / n));
                 rejected.Add((x0, y, x1, y1));
                 if (rejected.Count > 50) return null;   // screen full of near-matches: wrong colour picked
             }
         return null;
 
-        bool Usable(int x, int y)
-        {
-            int sx = left + x, sy = top + y;
-            if (sx >= exclude.Left && sx < exclude.Right && sy >= exclude.Top && sy < exclude.Bottom) return false;
-            return Match(_buf[y * w + x], color, tol);
-        }
+        bool Usable(int x, int y) => !skip(x, y) && Match(buf[y * w + x], color, tol);
     }
 }

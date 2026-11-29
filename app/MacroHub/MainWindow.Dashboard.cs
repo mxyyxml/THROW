@@ -1,0 +1,363 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace MacroHub;
+
+public partial class MainWindow
+{
+    ProfileManager? _profiles;
+    string _profileName = "Default";
+    (IGameMacro, int)? _dashBuiltFor;
+    readonly List<(Picker Picker, List<RadioButton> Buttons)> _pickerButtons = new();
+    bool _suppressProfileEvents;
+
+    void RefreshDashboard()
+    {
+        var m = _engine.Macro;
+        DashEmpty.Visibility = m == null ? Visibility.Visible : Visibility.Collapsed;
+        DashContent.Visibility = m == null ? Visibility.Collapsed : Visibility.Visible;
+        if (m == null) return;
+        if (_dashBuiltFor != (m, _engine.Mode))
+        {
+            DashIcon.Text = m.Glyph;
+            DashTitle.Text = m.Name;
+            DashGame.Text = m.Game;
+            BuildModeBar();
+            BuildSetup();
+            _dashBuiltFor = (m, _engine.Mode);
+        }
+        FillProfileCombo(DashProfileCombo);
+        RefreshStatusCard();
+        RefreshLive();
+        RefreshRecent();
+    }
+
+    void FillProfileCombo(ComboBox combo)
+    {
+        if (_profiles == null) return;
+        _suppressProfileEvents = true;
+        combo.Items.Clear();
+        foreach (var n in _profiles.Names) combo.Items.Add(n);
+        combo.SelectedItem = _profileName;
+        combo.IsEnabled = _engine.State == RunState.Stopped;
+        _suppressProfileEvents = false;
+    }
+
+    async void DashProfile_Changed(object s, SelectionChangedEventArgs e)
+    {
+        if (_suppressProfileEvents || DashProfileCombo.SelectedItem is not string name || name == _profileName) return;
+        await SwitchProfile(name);
+    }
+
+    async Task SwitchProfile(string name)
+    {
+        if (_engine.State != RunState.Stopped) { Notify(LogLevel.Warning, "Macro running", "Stop the macro before switching profiles."); return; }
+        if (_page == SettingsPage && MacroSettingsDirty())
+        {
+            var (c, _) = await Ask("Unsaved changes", "Switching profiles discards your unsaved changes.", new[] { "Discard and switch", "Cancel" });
+            if (c != "Discard and switch") { FillProfileCombo(ProfileCombo); FillProfileCombo(DashProfileCombo); return; }
+        }
+        _engine.Cfg = _profiles!.Open(name);
+        _profileName = name;
+        _app.Set("Profile." + _engine.Macro!.Id, name);
+        _engine.Mode = Math.Clamp(_engine.Cfg.Int("Mode"), 0, _engine.Macro.Modes.Length - 1);
+        RegisterHotkeys();
+        _dashBuiltFor = null;
+        _log.Add(LogLevel.Info, _engine.Macro.Name, $"Switched to profile '{name}'.");
+        if (_page == DashboardPage) RefreshDashboard();
+        if (_page == SettingsPage) BuildMacroSettings();
+    }
+
+    // ------------------------------------------------------------ status + controls
+
+    void RefreshStatusCard()
+    {
+        var m = _engine.Macro;
+        if (m == null) return;
+        var s = _engine.State;
+        StatusText.Text = s.ToString();
+        StatusDot.Fill = B(s == RunState.Running ? "Green" : s == RunState.Paused ? "Orange" : "Muted");
+        Theme.Pulse(StatusDot, s == RunState.Running);
+        bool stopped = s == RunState.Stopped;
+        StartIcon.Text = stopped ? "" : "";
+        StartText.Text = stopped ? "Start" : "Stop";
+        StartBtn.Style = S(stopped ? "BtnPrimary" : "BtnDanger");
+        PauseBtn.IsEnabled = !stopped;
+        PauseIcon.Text = s == RunState.Paused ? "" : "";
+        PauseText.Text = s == RunState.Paused ? "Resume" : "Pause";
+        RestartBtn.IsEnabled = !stopped;
+        foreach (var rb in ModeBarButtons()) rb.IsEnabled = stopped;
+        DashProfileCombo.IsEnabled = stopped;
+        HotkeyHint.Text = $"{_app.Str("StartStopKey")} start / stop   ·   {_app.Str("PauseKey")} pause   ·   {_app.Str("EmergencyKey")} emergency stop — these work while Roblox is in front.";
+        RefreshSessionLine();
+    }
+
+    void RefreshSessionLine()
+    {
+        var m = _engine.Macro!;
+        var t = _engine.StartedAt is { } start ? (_engine.StoppedAt ?? DateTime.Now) - start : TimeSpan.Zero;
+        var time = t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+        StatusSub.Text = $"{m.Modes[_engine.Mode]} mode   ·   session {time}   ·   profile '{_profileName}'";
+    }
+
+    IEnumerable<RadioButton> ModeBarButtons() =>
+        ModeBar.Children.OfType<Border>().SelectMany(b => ((StackPanel)b.Child).Children.OfType<RadioButton>());
+
+    void BuildModeBar()
+    {
+        ModeBar.Children.Clear();
+        var m = _engine.Macro!;
+        var seg = new StackPanel { Orientation = Orientation.Horizontal };
+        for (int i = 0; i < m.Modes.Length; i++)
+        {
+            int mode = i;
+            var rb = new RadioButton { Content = m.Modes[i], Style = S("Segment"), GroupName = "mode", IsChecked = i == _engine.Mode };
+            rb.Checked += (_, _) => SetMode(mode);
+            seg.Children.Add(rb);
+        }
+        var holder = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(3), Child = seg };
+        holder.SetResourceReference(Border.BackgroundProperty, "Bg");
+        ModeBar.Children.Add(holder);
+    }
+
+    void SetMode(int mode)
+    {
+        if (_engine.Mode == mode) return;
+        if (_engine.State != RunState.Stopped) { BuildModeBar(); return; }
+        _engine.Mode = mode;
+        _engine.Cfg.Set("Mode", mode.ToString());
+        _dashBuiltFor = null;
+        RefreshDashboard();
+    }
+
+    // ------------------------------------------------------------ setup (pickers + calibration)
+
+    void BuildSetup()
+    {
+        var m = _engine.Macro!;
+        var c = _engine.Cfg;
+        PickerPanel.Children.Clear();
+        _pickerButtons.Clear();
+        foreach (var p in m.Pickers.Where(p => p.ForMode < 0 || p.ForMode == _engine.Mode))
+        {
+            var label = new TextBlock { Text = p.Label, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6), ToolTip = p.Help };
+            PickerPanel.Children.Add(label);
+            var seg = new StackPanel { Orientation = Orientation.Horizontal };
+            var buttons = new List<RadioButton>();
+            for (int i = 0; i < p.Options.Length; i++)
+            {
+                int value = i;
+                var rb = new RadioButton { Content = p.Options[i], Style = S("Segment"), GroupName = "pick" + p.SettingKey, IsChecked = c.Int(p.SettingKey) == i, ToolTip = p.Help };
+                rb.Checked += (_, _) =>
+                {
+                    if (_engine.Cfg.Int(p.SettingKey) == value) return;
+                    _engine.Cfg.Set(p.SettingKey, value.ToString());
+                    BuildCalibrations();
+                    RefreshLive();
+                };
+                seg.Children.Add(rb);
+                buttons.Add(rb);
+            }
+            var holder = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(3), Child = seg, HorizontalAlignment = HorizontalAlignment.Left };
+            holder.SetResourceReference(Border.BackgroundProperty, "Bg");
+            PickerPanel.Children.Add(holder);
+            if (p.Help != "") PickerPanel.Children.Add(new TextBlock { Text = p.Help, Style = S("MutedText"), FontSize = 12, Margin = new Thickness(0, 6, 0, 4) });
+            _pickerButtons.Add((p, buttons));
+        }
+        BuildCalibrations();
+    }
+
+    void BuildCalibrations()
+    {
+        var m = _engine.Macro!;
+        var c = _engine.Cfg;
+        CalibList.Children.Clear();
+        var relevant = m.Calibrations.Where(k => k.ForMode < 0 || k.ForMode == _engine.Mode).ToList();
+        int required = relevant.Count(k => !k.Optional), done = relevant.Count(k => !k.Optional && k.IsDone(c));
+        SetupProgress.Value = required == 0 ? 1 : (double)done / required;
+        SetupProgressText.Text = done == required ? "Ready to start." : $"{done} of {required} steps done.";
+
+        foreach (var k in relevant)
+        {
+            bool isDone = k.IsDone(c), active = k.IsActive?.Invoke() == true;
+            var row = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var icon = new TextBlock
+            {
+                Text = active ? "" : isDone ? "" : k.Optional ? "" : "",
+                Style = S("Icon"), FontSize = 15, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0),
+            };
+            icon.SetResourceReference(TextBlock.ForegroundProperty, active ? "Red" : isDone ? "Good" : k.Optional ? "Muted" : "Warn");
+            row.Children.Add(icon);
+
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock { Text = k.Label, FontWeight = FontWeights.SemiBold });
+            var hotkey = k.HotkeySetting != "" ? c.Str(k.HotkeySetting) : "";
+            text.Children.Add(new TextBlock
+            {
+                Text = k.Instructions + (hotkey != "" ? $" Hotkey: {hotkey}." : ""),
+                Style = S("MutedText"), FontSize = 12, Margin = new Thickness(0, 2, 12, 0),
+            });
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+
+            string btnText = k.Kind == CalibrationKind.Toggle ? (active ? "Stop" : isDone ? "Re-record" : "Record") : (isDone ? "Redo" : "Calibrate");
+            var btn = new Button { Content = btnText, Style = S(active ? "BtnDanger" : isDone ? "Btn" : "BtnPrimary"), VerticalAlignment = VerticalAlignment.Top, Height = 30, Padding = new Thickness(12, 0, 12, 0) };
+            btn.Click += (_, _) => RunCalibration(k, fromHotkey: false);
+            Grid.SetColumn(btn, 2);
+            row.Children.Add(btn);
+            CalibList.Children.Add(row);
+        }
+    }
+
+    /// Runs a setup step. From the dashboard a capture gets a countdown so you can move the mouse into the game;
+    /// from its hotkey it captures right away.
+    async void RunCalibration(Calibration k, bool fromHotkey)
+    {
+        if (_engine.Macro == null) return;
+        if (_engine.State == RunState.Running) { Notify(LogLevel.Warning, "Macro running", "Pause or stop the macro before calibrating."); return; }
+        try
+        {
+            if (k.Kind == CalibrationKind.Toggle)
+            {
+                bool wasActive = k.IsActive?.Invoke() == true;
+                k.Run(_engine);
+                if (!wasActive && k.IsActive?.Invoke() == true) ShowRecordingOverlay(k);
+                else CloseRecordingOverlay(save: false);
+            }
+            else
+            {
+                if (!fromHotkey && !await CountdownOverlay.Run(k.Label, k.Instructions, 4)) return;
+                k.Run(_engine);
+                Notify(LogLevel.Success, "Calibrated", k.Label + " saved.", logIt: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            Notify(LogLevel.Error, "Calibration failed", ex.Message);
+        }
+        BuildCalibrations();
+        RefreshLive();
+    }
+
+    CountdownOverlay? _recordingOverlay;
+
+    void ShowRecordingOverlay(Calibration k)
+    {
+        CloseRecordingOverlay(save: false);
+        var key = k.HotkeySetting != "" ? _engine.Cfg.Str(k.HotkeySetting) : "";
+        _recordingOverlay = CountdownOverlay.Recording(k.Label,
+            $"Walk from your spawn to the throw line in Roblox, then click Stop{(key != "" ? $" or press {key}" : "")}.",
+            () => RunCalibration(k, fromHotkey: true));
+    }
+
+    void CloseRecordingOverlay(bool save)
+    {
+        _recordingOverlay?.Close();
+        _recordingOverlay = null;
+    }
+
+    // ------------------------------------------------------------ live values (1 s tick while visible)
+
+    void RefreshLive()
+    {
+        var m = _engine.Macro;
+        if (m == null) return;
+        RefreshSessionLine();
+
+        StatsPanel.Children.Clear();
+        foreach (var st in m.Stats(_engine.Mode))
+        {
+            var box = new StackPanel();
+            box.Children.Add(new TextBlock { Text = st.Label.ToUpper(), Style = S("Caption") });
+            box.Children.Add(new TextBlock { Text = st.Value, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+            StatsPanel.Children.Add(new Border { Style = S("Card"), Width = 168, Padding = new Thickness(16, 14, 16, 14), Margin = new Thickness(0, 0, 10, 10), Child = box, ToolTip = st.Hint == "" ? null : st.Hint });
+        }
+
+        SummaryList.Children.Clear();
+        foreach (var st in m.Summary(_engine.Cfg, _engine.Mode))
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+            var v = new TextBlock { Text = st.Value, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right, TextWrapping = TextWrapping.Wrap, MaxWidth = 200 };
+            DockPanel.SetDock(v, Dock.Right);
+            row.Children.Add(v);
+            row.Children.Add(new TextBlock { Text = st.Label, Style = S("MutedText") });
+            SummaryList.Children.Add(row);
+        }
+
+        // keep pickers in sync (auto spawn detection can change the spawn while running)
+        foreach (var (p, buttons) in _pickerButtons)
+        {
+            int v = _engine.Cfg.Int(p.SettingKey);
+            if (v >= 0 && v < buttons.Count && buttons[v].IsChecked != true) buttons[v].IsChecked = true;
+            foreach (var b in buttons) b.IsEnabled = _engine.State == RunState.Stopped;
+        }
+
+        DrawChart();
+    }
+
+    void RefreshRecent()
+    {
+        var m = _engine.Macro;
+        if (m == null) return;
+        RecentList.Children.Clear();
+        var items = _log.Entries.Where(e => e.Source == m.Name).TakeLast(6).Reverse().ToList();
+        if (items.Count == 0)
+        {
+            RecentList.Children.Add(new TextBlock { Text = "Nothing yet.", Style = S("MutedText") });
+            return;
+        }
+        foreach (var e in items)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            var time = new TextBlock { Text = e.TimeText, Style = S("MutedText"), FontFamily = new FontFamily("Consolas"), Width = 70 };
+            DockPanel.SetDock(time, Dock.Left);
+            row.Children.Add(time);
+            var msg = new TextBlock { Text = e.Message, TextWrapping = TextWrapping.Wrap };
+            msg.SetResourceReference(TextBlock.ForegroundProperty, e.Level switch { LogLevel.Warning => "Warn", LogLevel.Error => "Bad", LogLevel.Success => "Good", _ => "Txt" });
+            row.Children.Add(msg);
+            RecentList.Children.Add(row);
+        }
+    }
+
+    void Chart_SizeChanged(object s, SizeChangedEventArgs e) => DrawChart();
+
+    /// Sparkline of a real tracked series (e.g. seconds per throw).
+    void DrawChart()
+    {
+        var m = _engine.Macro;
+        ChartCanvas.Children.Clear();
+        if (m == null) return;
+        var (label, values) = m.Series(_engine.Mode);
+        ChartTitle.Text = label.ToUpper();
+        ChartEmpty.Visibility = values.Length < 2 ? Visibility.Visible : Visibility.Collapsed;
+        double w = ChartCanvas.ActualWidth, h = ChartCanvas.ActualHeight;
+        if (values.Length < 2 || w <= 0 || h <= 0) return;
+
+        double min = values.Min(), max = values.Max();
+        if (max - min < 0.001) { max += 0.5; min -= 0.5; }
+        var pts = new PointCollection();
+        for (int i = 0; i < values.Length; i++)
+            pts.Add(new Point(i * w / (values.Length - 1), h - 6 - (values[i] - min) / (max - min) * (h - 18)));
+
+        var area = new PointCollection(pts) { new Point(w, h), new Point(0, h) };
+        var accent = ((SolidColorBrush)B("Accent")).Color;
+        ChartCanvas.Children.Add(new Polygon
+        {
+            Points = area,
+            Fill = new LinearGradientBrush(Color.FromArgb(90, accent.R, accent.G, accent.B), Color.FromArgb(0, accent.R, accent.G, accent.B), 90),
+        });
+        var line = new Polyline { Points = pts, StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
+        line.SetResourceReference(Shape.StrokeProperty, "Accent");
+        ChartCanvas.Children.Add(line);
+        var avg = new TextBlock { Text = $"avg {values.Average():0.0} s · last {values[^1]:0.0} s", Style = S("MutedText"), FontSize = 11 };
+        Canvas.SetRight(avg, 0);
+        Canvas.SetTop(avg, 0);
+        ChartCanvas.Children.Add(avg);
+    }
+}

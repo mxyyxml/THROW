@@ -1,6 +1,7 @@
 namespace MacroHub;
 
 /// Quick checks of the parsing/matching logic. Runs at startup and in CI (MacroHub.exe --selftest).
+/// The full test suite is in tests/MacroHub.Tests.
 static class SelfTest
 {
     public static void Run()
@@ -13,10 +14,16 @@ static class SelfTest
         Check(p.Count == 3 && p[1].Key == "a" && p[1].Ms == 300 && Engine.ParsePath("").Count == 0, "walk path");
         Check(Throws(() => Engine.ParsePath("s1200")) && Throws(() => Engine.ParsePath("nokey:10")), "bad walk path rejected");
 
+        var route = RouteRecorder.Parse("W+0;W-850;A+900;A-1200");
+        Check(route.Count == 4 && RouteRecorder.Serialize(route) == "W+0;W-850;A+900;A-1200", "route round trip");
+
         Check(Input.TryVk("F6", out var f6) && f6 == 0x75, "F6 key");
         Check(Input.TryVk("s", out var s) && s == 0x53 && Input.TryVk("1", out var one) && one == 0x31, "letter/digit keys");
         Check(Input.TryVk("LButton", out var lb) && lb == 1 && Input.IsMouse("LButton") && !Input.IsMouse("s"), "mouse buttons");
         Check(!Input.TryVk("nope", out _) && !Input.TryVk("65", out _) && !Input.TryVk("", out _), "bad keys rejected");
+
+        var a = new byte[Fingerprint.Cols * Fingerprint.Rows];
+        Check(Fingerprint.Similarity(a, a) == 100 && Fingerprint.Similarity(a, Enumerable.Repeat((byte)255, a.Length).ToArray()) == 0, "fingerprint");
     }
 
     static bool Throws(Action a)

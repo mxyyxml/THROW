@@ -1,15 +1,17 @@
-name: Build Macro Hub
+name: Build MacroHub
 
 on:
   push:
   workflow_dispatch:
 
 permissions:
-  contents: write   # to publish the exe as a release
+  contents: write   # to publish the release
 
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      MACROHUB_DATA: ${{ github.workspace }}\ci-data   # keep tests away from any real profile
     steps:
       - uses: actions/checkout@v4
 
@@ -17,25 +19,62 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Unit tests
+        run: dotnet test tests/MacroHub.Tests/MacroHub.Tests.csproj -c Release --logger "console;verbosity=normal"
+
       - name: Build portable exe
+        shell: pwsh
         run: >
           dotnet publish app/MacroHub/MacroHub.csproj -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
+          -p:EnableCompressionInSingleFile=true -p:DebugType=none
+          -p:SourceRevisionId=$($env:GITHUB_SHA.Substring(0,7)) -o dist
 
-      - name: Self-test
+      - name: Self-test and UI smoke test
         shell: pwsh
         run: |
-          $p = Start-Process dist\MacroHub.exe -ArgumentList '--selftest' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Self-test failed ($($p.ExitCode))" }
-          Get-Item dist\MacroHub.exe | Select-Object Name, Length
+          foreach ($arg in '--selftest', '--smoketest') {
+            $p = Start-Process dist\MacroHub.exe -ArgumentList $arg -PassThru
+            if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "$arg timed out" }
+            "$arg exit code: $($p.ExitCode)"
+            if ($p.ExitCode -ne 0) {
+              Get-ChildItem "$env:MACROHUB_DATA\logs" -Filter crash-* -ErrorAction SilentlyContinue | Get-Content
+              throw "$arg failed ($($p.ExitCode))"
+            }
+          }
+
+      - name: Check version info
+        shell: pwsh
+        run: |
+          $v = (Get-Item dist\MacroHub.exe).VersionInfo
+          "$($v.ProductName) $($v.ProductVersion) ($([math]::Round((Get-Item dist\MacroHub.exe).Length / 1MB)) MB)"
+          if ($v.ProductName -ne 'MacroHub') { throw 'Version info missing' }
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $env:MACROHUB_VERSION = (Get-Item dist\MacroHub.exe).VersionInfo.ProductVersion.Split('+')[0]
+          & $iscc /Qp installer\MacroHub.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory pkg | Out-Null
+          Copy-Item dist\MacroHub.exe, README.md, RELEASE_NOTES.md pkg\
+          Compress-Archive pkg\* dist\MacroHub-portable.zip
 
       - uses: actions/upload-artifact@v4
         with:
           name: MacroHub
-          path: dist/MacroHub.exe
+          path: |
+            dist/MacroHub.exe
+            dist/MacroHub-Setup.exe
+            dist/MacroHub-portable.zip
 
-      # Replace the "latest" release so releases/latest/download/MacroHub.exe always has the newest build
+      # Replace the "latest" release so releases/latest/download/... always has the newest build
       - name: Publish release
         shell: pwsh
         env:
@@ -43,6 +82,5 @@ jobs:
         run: |
           gh release delete latest --yes --cleanup-tag 2>$null
           $global:LASTEXITCODE = 0
-          gh release create latest dist\MacroHub.exe --target $env:GITHUB_SHA --latest `
-            --title "Macro Hub (latest build)" `
-            --notes "Download MacroHub.exe, put it in its own folder and double-click it. No install needed. Built from $env:GITHUB_SHA."
+          gh release create latest dist\MacroHub.exe dist\MacroHub-Setup.exe dist\MacroHub-portable.zip `
+            --target $env:GITHUB_SHA --latest --title "MacroHub (latest build)" --notes-file RELEASE_NOTES.md

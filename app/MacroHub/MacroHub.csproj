@@ -4,12 +4,35 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>  <!-- only for the system tray icon -->
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>MacroHub</AssemblyName>
     <RootNamespace>MacroHub</RootNamespace>
-    <Version>3.0.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\MacroHub.ico</ApplicationIcon>
+
+    <Version>4.0.0</Version>
+    <Product>MacroHub</Product>
+    <Company>MacroHub</Company>
+    <Description>MacroHub - macro library for Roblox games</Description>
+    <Copyright>MacroHub contributors</Copyright>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms is only used fully-qualified in Tray.cs; keep its names out of the WPF code -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\MacroHub.ico" />
+    <Resource Include="Assets\MacroHub.png" />
+    <None Remove="Assets\make_icon.py" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MacroHub.Tests" />
+  </ItemGroup>
 
 </Project>

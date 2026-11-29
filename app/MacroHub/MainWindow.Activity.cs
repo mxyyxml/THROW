@@ -1,0 +1,46 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Data;
+using Microsoft.Win32;
+
+namespace MacroHub;
+
+public partial class MainWindow
+{
+    ICollectionView? _logView;
+
+    void BuildActivity()
+    {
+        _logView = CollectionViewSource.GetDefaultView(_log.Entries);
+        LogListBox.ItemsSource = _logView;
+        ApplyLogFilter();
+    }
+
+    void LogFilter_Changed(object s, RoutedEventArgs e) => ApplyLogFilter();
+
+    void ApplyLogFilter()
+    {
+        if (_logView == null) return;
+        if (LogWarn.IsChecked == true) _logView.Filter = o => ((LogEntry)o).Level is LogLevel.Warning or LogLevel.Error;
+        else if (LogErr.IsChecked == true) _logView.Filter = o => ((LogEntry)o).Level == LogLevel.Error;
+        else _logView.Filter = null;
+    }
+
+    void ClearLog_Click(object s, RoutedEventArgs e)
+    {
+        _log.Clear();
+        RefreshRecent();
+    }
+
+    void ExportLog_Click(object s, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog { Filter = "Text file (*.txt)|*.txt", FileName = $"macrohub-activity-{DateTime.Now:yyyyMMdd-HHmm}.txt" };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            _log.Export(dlg.FileName);
+            Notify(LogLevel.Success, "Exported", "Activity log saved.");
+        }
+        catch (Exception ex) { Notify(LogLevel.Error, "Export failed", ex.Message); }
+    }
+}

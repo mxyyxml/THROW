@@ -1,0 +1,26 @@
+# MacroHub 4.0
+
+## New
+- Complete redesign: sidebar navigation, library, dashboard, settings, activity log and About page, with a consistent dark design, accent colours and restrained animations (they turn off when Windows' "Animation effects" setting is off).
+- New MacroHub icon, embedded in the exe, the installer, the taskbar and the tray.
+- Installer (`MacroHub-Setup.exe`) with Start menu and desktop shortcuts and an uninstaller, plus the portable `MacroHub.exe`.
+- System tray: minimize to the tray, start/stop, pause/resume and exit from the tray menu.
+- Profiles: several named configurations per macro, with import/export and presets.
+- Settings use proper controls (switches, sliders, dropdowns, key capture), validation, an unsaved-changes warning and an Advanced section.
+- Activity log with severity levels, filters, export and an optional daily log file. Toasts appear only for important events.
+- Global emergency stop (F8) that releases every key and mouse button.
+
+## Throw Food For Animals
+- Spawn handling: record the walk-back route once for each of the 5 spawns. MacroHub recognises which spawn you're at from a thumbnail of the view and replays the matching route. It never replays a route for a spawn it doesn't recognise without telling you.
+- Throws are confirmed: if the meter doesn't disappear after the click, the click is retried.
+- Optional "meter frame" calibration makes meter detection stricter.
+- Recovery: after two misses it walks back again, and it pauses itself after the miss limit.
+- Training: missed clicks are detected and retried, background mode keeps working while you use your PC, and the time between x2 prompts is measured.
+- Guided calibration with a countdown and on-screen instructions.
+
+## Upgrading from 3.x
+Settings from the old `settings` folder next to the exe are imported automatically into the "Default" profile. Settings now live in `%LocalAppData%\MacroHub`, so they survive updates. Put a file called `portable.txt` next to the exe to keep them beside it instead.
+
+## Known limits
+- Throw mode needs Roblox in front: Roblox only accepts game input while it's focused. Training can run in the background.
+- Not tested against the live game by the developers of this build. See README → Testing.

@@ -1,320 +1,453 @@
-using System.Reflection;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace MacroHub;
 
+public sealed record LoadedMacro(IGameMacro? Macro, string Name, string? Error);
+
+/// Shell: navigation, window chrome, engine wiring, global hotkeys, tray, toasts and dialogs.
+/// Pages live in the MainWindow.*.cs partial files.
 public partial class MainWindow : Window
 {
-    // To add a game: write a class implementing IGameMacro in Macros\ and list it here.
-    readonly IGameMacro[] _macros = { new Macros.ThrowFoodForAnimals() };
+    const string RepoUrl = "https://github.com/mxyyxml/THROW";
 
     readonly Engine _engine = new();
+    readonly SettingsStore _app;
+    readonly ActivityLog _log;
+    readonly IReadOnlyList<LoadedMacro> _macros;
+    readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
     HotkeyManager? _hotkeys;
-    readonly List<int> _hubHotkeys = new(), _macroHotkeys = new();
-    readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
-    readonly List<Button> _modeButtons = new();
-    readonly List<(SettingsStore Store, SettingDef Def, TextBox Box)> _fields = new();
+    readonly List<int> _hotkeyIds = new();
+    Tray? _tray;
+    bool _exiting, _trayHintShown;
+    FrameworkElement? _page;
 
-    public MainWindow()
+    public MainWindow(SettingsStore app, ActivityLog log, IReadOnlyList<LoadedMacro> macros)
     {
+        _app = app;
+        _log = log;
+        _macros = macros;
+        _engine.Hub = app;
         InitializeComponent();
-        VersionText.Text = "v" + Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
-        _engine.StateChanged += () => Ui(RefreshState);
-        _engine.Message += m => Ui(() => LogText.Text = $"{DateTime.Now:HH:mm:ss}   {m}");
-        _engine.CountChanged += () => Ui(RefreshStats);
-        _clock.Tick += (_, _) => { if (_engine.State == RunState.Running) RefreshStats(); };
-        Loaded += async (_, _) => await RunLoader();
+
+        var version = AppInfo.Version;
+        SideVersion.Text = "v" + version;
+        AboutVersion.Text = $"Version {version}";
+        AboutBuild.Text = AppInfo.Build;
+        AboutData.Text = Paths.Root;
+
+        _engine.StateChanged += () => Ui(OnStateChanged);
+        _engine.Logged += (level, msg) => _log.Add(level, _engine.Macro?.Name ?? "MacroHub", msg);
+        _log.Added += OnLogAdded;
+        _tick.Tick += (_, _) => OnTick();
+
+        SourceInitialized += (_, _) => OnSourceInitialized();
+        StateChanged += (_, _) => OnWindowStateChanged();
+        IsVisibleChanged += (_, _) => UpdateTick();
+        Closing += OnClosing;
+        PreviewKeyDown += OnPreviewKeyDown;
+        PreviewMouseDown += OnPreviewMouseDown;
     }
 
     void Ui(Action a) => Dispatcher.BeginInvoke(a);
     Brush B(string key) => (Brush)FindResource(key);
-    bool InMacro => _engine.Macro != null && MacroView.Visibility == Visibility.Visible;
+    Style S(string key) => (Style)FindResource(key);
 
-    void ShowView(FrameworkElement view)
+    // ------------------------------------------------------------ startup
+
+    void OnSourceInitialized()
     {
-        foreach (var v in new FrameworkElement[] { LoaderView, LibraryView, MacroView, SettingsView })
-            v.Visibility = v == view ? Visibility.Visible : Visibility.Collapsed;
+        _engine.OwnWindow = new WindowInteropHelper(this).Handle;
+        _hotkeys = new HotkeyManager(this);
+        RegisterHotkeys();
+        _tray = new Tray(RestoreFromTray, ToggleRun, () => _engine.TogglePause(), () => _ = ExitApp());
+        UpdateTray();
+        InitPages();   // here rather than Loaded, so start-minimized still opens the last macro for the hotkeys
     }
 
-    // ------------------------------------------------------------ loader
+    public void BringToFront() => RestoreFromTray();
 
-    async Task RunLoader()
+    void InitPages()
     {
-        try
+        BuildLibrary();
+        BuildActivity();
+        BuildAppSettings();
+        var last = _macros.FirstOrDefault(m => m.Macro != null && m.Macro.Id == _app.Str("LastMacro"));
+        if (_app.Bool("OpenLastMacro") && last?.Macro != null)
         {
-            await LoadStep("Loading settings...", 20, () => _engine.Hub = new SettingsStore("hub", HubSettings.Defs));
-            await LoadStep("Running self-test...", 40, SelfTest.Run);
-            await LoadStep("Registering hotkeys...", 60, () =>
-            {
-                _engine.OwnWindow = new WindowInteropHelper(this).Handle;
-                _hotkeys = new HotkeyManager(this);
-                RegisterHubHotkeys();
-            });
-            await LoadStep($"Loading {_macros.Length} macro(s)...", 85, BuildLibrary);
-            await LoadStep("Ready", 100, () => { });
-            await Task.Delay(250);
-            _clock.Start();
-            ShowView(LibraryView);
+            OpenMacro(last.Macro, navigate: false);
+            NavDashboard.IsChecked = true;
         }
-        catch (Exception ex)
+        else NavLibrary.IsChecked = true;
+        OnStateChanged();
+        _log.Add(LogLevel.Info, "MacroHub", $"MacroHub {AppInfo.Version} ready. {_macros.Count(m => m.Macro != null)} macro(s) loaded.");
+    }
+
+    // ------------------------------------------------------------ navigation
+
+    bool _navGuard;
+
+    async void Nav_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_navGuard) return;
+        var target = sender == NavLibrary ? LibraryPage
+            : sender == NavDashboard ? DashboardPage
+            : sender == NavSettings ? SettingsPage
+            : sender == NavActivity ? ActivityPage
+            : sender == NavApp ? (FrameworkElement)AppPage
+            : AboutPage;
+        if (_page == target) return;
+        if (!await ConfirmLeaveSettings())
         {
-            LoaderText.Text = "Startup failed: " + ex.Message;
-            LoaderText.Foreground = B("Warn");
+            _navGuard = true;
+            (_page == SettingsPage ? NavSettings : NavApp).IsChecked = true;
+            _navGuard = false;
+            return;
         }
+        ShowPage(target);
     }
 
-    async Task LoadStep(string text, double pct, Action work)
+    void ShowPage(FrameworkElement page)
     {
-        LoaderText.Text = text;
-        work();
-        LoadBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty,
-            new DoubleAnimation(pct, TimeSpan.FromMilliseconds(170)));
-        await Task.Delay(180);
+        foreach (var p in new FrameworkElement[] { LibraryPage, DashboardPage, SettingsPage, ActivityPage, AppPage, AboutPage })
+            p.Visibility = p == page ? Visibility.Visible : Visibility.Collapsed;
+        _page = page;
+        if (page == DashboardPage) RefreshDashboard();
+        if (page == SettingsPage) BuildMacroSettings();
+        if (page == AppPage) BuildAppSettings();
+        if (page == LibraryPage) BuildLibrary();
+        Theme.FadeIn(page);
+        UpdateTick();
     }
 
-    // ------------------------------------------------------------ hotkeys
+    void Navigate(RadioButton nav) => nav.IsChecked = true;
 
-    void RegisterHubHotkeys()
+    /// Asks before leaving a settings page with unsaved changes. True = OK to leave.
+    async Task<bool> ConfirmLeaveSettings()
     {
-        foreach (var id in _hubHotkeys) _hotkeys!.Unregister(id);
-        _hubHotkeys.Clear();
-        var h = _engine.Hub;
-        TryHotkey(_hubHotkeys, h.Str("StartStopKey"), ToggleRun);
-        TryHotkey(_hubHotkeys, h.Str("PauseKey"), () => { if (InMacro) _engine.TogglePause(); });
-        TryHotkey(_hubHotkeys, h.Str("ExitKey"), Quit);
-    }
-
-    void RegisterMacroHotkeys()
-    {
-        UnregisterMacroHotkeys();
-        foreach (var c in _engine.Macro!.Calibrations)
-            TryHotkey(_macroHotkeys, _engine.Cfg.Str(c.HotkeySetting), () => RunCalibration(c));
-    }
-
-    void UnregisterMacroHotkeys()
-    {
-        foreach (var id in _macroHotkeys) _hotkeys!.Unregister(id);
-        _macroHotkeys.Clear();
-    }
-
-    void TryHotkey(List<int> into, string key, Action action)
-    {
-        try { into.Add(_hotkeys!.Register(key, action)); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Hotkey"); }
-    }
-
-    // ------------------------------------------------------------ library
-
-    void BuildLibrary()
-    {
-        GameList.Children.Clear();
-        foreach (var m in _macros)
+        bool macroDirty = _page == SettingsPage && MacroSettingsDirty();
+        bool appDirty = _page == AppPage && AppSettingsDirty();
+        if (!macroDirty && !appDirty) return true;
+        var (choice, _) = await Ask("Unsaved changes", "Save your changes before leaving this page?", new[] { "Save", "Discard", "Cancel" });
+        if (choice == "Save") return macroDirty ? SaveMacroSettings() : SaveAppSettings();
+        if (choice == "Discard")
         {
-            var body = new StackPanel();
-            body.Children.Add(new TextBlock { Text = m.Name, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = B("Txt") });
-            body.Children.Add(new TextBlock { Text = m.Description, Foreground = B("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
-            var open = new Button { Content = "Open  →", Style = (Style)FindResource("Flat"), Background = B("Accent") };
-            open.Click += (_, _) => OpenMacro(m);
-            body.Children.Add(open);
-            GameList.Children.Add(new Border { Style = (Style)FindResource("CardBox"), Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(14), Child = body });
+            if (macroDirty) RevertMacroSettings(); else RevertAppSettings();
+            return true;
         }
+        return false;
     }
 
-    void OpenMacro(IGameMacro m)
-    {
-        if (_engine.State != RunState.Stopped) return;
-        _engine.WaitForWorker();
-        _engine.Macro = m;
-        _engine.Cfg = new SettingsStore(m.Id, m.Settings);
-        _engine.Mode = Math.Clamp(_engine.Cfg.Int("Mode"), 0, m.Modes.Length - 1);
-        RegisterMacroHotkeys();
-        GameTitle.Text = m.Name;
-        BuildModeBar();
-        RefreshSetup();
-        RefreshState();
-        RefreshStats();
-        var h = _engine.Hub;
-        HotkeyText.Text = $"{h.Str("StartStopKey")} start/stop   ·   {h.Str("PauseKey")} pause   ·   {h.Str("ExitKey")} close app\n"
-            + string.Join("   ·   ", m.Calibrations.Select(c => $"{_engine.Cfg.Str(c.HotkeySetting)} calibrate {c.Label.ToLower()}"));
-        LogText.Text = "Ready. " + m.ModeHelp[_engine.Mode];
-        ShowView(MacroView);
-    }
+    void GoLibrary_Click(object s, RoutedEventArgs e) => Navigate(NavLibrary);
+    void ViewActivity_Click(object s, RoutedEventArgs e) => Navigate(NavActivity);
+    void EditSettings_Click(object s, RoutedEventArgs e) => Navigate(NavSettings);
 
-    void BackToLibrary()
-    {
-        _engine.Stop();
-        UnregisterMacroHotkeys();
-        _engine.Macro = null;
-        ShowView(LibraryView);
-    }
+    // ------------------------------------------------------------ engine state
 
-    // ------------------------------------------------------------ macro panel
-
-    void BuildModeBar()
+    void OnStateChanged()
     {
-        ModeBar.Children.Clear();
-        _modeButtons.Clear();
-        var modes = _engine.Macro!.Modes;
-        for (int i = 0; i < modes.Length; i++)
-        {
-            int mode = i;
-            var b = new Button
-            {
-                Content = modes[i], Style = (Style)FindResource("Flat"),
-                Margin = new Thickness(i == 0 ? 0 : 4, 0, i == modes.Length - 1 ? 0 : 4, 0),
-            };
-            b.Click += (_, _) => SetMode(mode);
-            _modeButtons.Add(b);
-            ModeBar.Children.Add(b);
-        }
-        RefreshModes();
-    }
-
-    void SetMode(int mode)
-    {
-        if (_engine.State != RunState.Stopped) { LogText.Text = "Stop the macro before changing mode."; return; }
-        _engine.Mode = mode;
-        _engine.Cfg.Set("Mode", mode.ToString());
-        RefreshModes();
-        RefreshSetup();
-        LogText.Text = _engine.Macro!.ModeHelp[mode];
-    }
-
-    void RefreshModes()
-    {
-        for (int i = 0; i < _modeButtons.Count; i++)
-            _modeButtons[i].Background = B(i == _engine.Mode ? "Accent" : "Card");
-        CountLabel.Text = _engine.Macro!.CounterLabel(_engine.Mode).ToUpper();
-    }
-
-    void RefreshSetup()
-    {
-        SetupList.Children.Clear();
-        foreach (var c in _engine.Macro!.Calibrations)
-        {
-            bool needed = c.ForMode < 0 || c.ForMode == _engine.Mode;
-            bool done = _engine.Cfg.Str(c.SettingKey) != "";
-            var text = done ? $"✓   {c.Label}" : $"✗   {c.Label}  —  hover it, press {_engine.Cfg.Str(c.HotkeySetting)}";
-            if (!needed) text += "   (other mode)";
-            SetupList.Children.Add(new Border
-            {
-                Style = (Style)FindResource("CardBox"), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 6),
-                Child = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = B(!needed ? "Muted" : done ? "Good" : "Warn") },
-            });
-        }
-    }
-
-    void RefreshState()
-    {
-        if (_engine.Macro == null) return;
         var s = _engine.State;
-        StatusPill.Background = B(s == RunState.Running ? "Green" : s == RunState.Paused ? "Orange" : "Red");
-        StatusText.Text = s.ToString().ToUpper();
-        StartBtn.Content = (s == RunState.Stopped ? "▶   Start" : "■   Stop") + $"  ({_engine.Hub.Str("StartStopKey")})";
-        StartBtn.Background = B(s == RunState.Stopped ? "Green" : "Red");
-        PauseBtn.Content = (s == RunState.Paused ? "Resume" : "Pause") + $"  ({_engine.Hub.Str("PauseKey")})";
-        PauseBtn.IsEnabled = s != RunState.Stopped;
-        foreach (var b in _modeButtons) b.IsEnabled = s == RunState.Stopped;
+        string text = _engine.Macro == null ? "Idle" : s switch
+        {
+            RunState.Running => $"Running · {_engine.Macro.Name}",
+            RunState.Paused => $"Paused · {_engine.Macro.Name}",
+            _ => "Ready",
+        };
+        GlobalStatusText.Text = text;
+        GlobalDot.Fill = B(s == RunState.Running ? "Green" : s == RunState.Paused ? "Orange" : "Muted");
+        Theme.Pulse(GlobalDot, s == RunState.Running);
+
+        bool stopped = s == RunState.Stopped;
+        SideMacroName.Text = _engine.Macro?.Name ?? "None";
+        SideStartBtn.IsEnabled = _engine.Macro != null;
+        SideStartIcon.Text = stopped ? "" : "";
+        SideStartText.Text = stopped ? "Start" : "Stop";
+        SideStartBtn.Style = S(stopped ? "BtnPrimary" : "BtnDanger");
+
+        if (_engine.Macro != null) RefreshStatusCard();
+        UpdateTray();
+        UpdateTick();
     }
 
-    void RefreshStats()
+    void UpdateTick()
     {
-        CountText.Text = _engine.Count.ToString();
-        var t = _engine.StartedAt is { } start ? (_engine.StoppedAt ?? DateTime.Now) - start : TimeSpan.Zero;
-        TimeText.Text = t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+        bool need = _engine.State != RunState.Stopped || _page == DashboardPage;
+        if (need && IsVisible) _tick.Start(); else _tick.Stop();   // no polling while idle and hidden
+    }
+
+    void OnTick()
+    {
+        if (_page == DashboardPage && _engine.Macro != null) RefreshLive();
     }
 
     void ToggleRun()
     {
-        if (!InMacro) return;
-        if (_engine.State == RunState.Stopped) _engine.Start();
+        if (_engine.Macro == null) { Notify(LogLevel.Warning, "No macro open", "Open a macro from the Library first."); return; }
+        if (_engine.State == RunState.Stopped)
+        {
+            if (_recordingOverlay != null) { Notify(LogLevel.Warning, "Recording", "Finish recording the route first."); return; }
+            _engine.Start();
+        }
         else _engine.Stop();
     }
 
-    void RunCalibration(Calibration c)
-    {
-        if (!InMacro) return;
-        if (_engine.State == RunState.Running) { LogText.Text = "Pause or stop before calibrating."; return; }
-        c.Run(_engine);
-        RefreshSetup();
-    }
-
-    // ------------------------------------------------------------ settings
-
-    void OpenSettings()
-    {
-        if (_engine.State != RunState.Stopped) { LogText.Text = "Stop the macro before editing settings."; return; }
-        _fields.Clear();
-        SettingsList.Children.Clear();
-        SettingsError.Text = "";
-        AddSettings(_engine.Cfg, _engine.Macro!.Settings);
-        AddSettings(_engine.Hub, HubSettings.Defs);
-        ShowView(SettingsView);
-    }
-
-    void AddSettings(SettingsStore store, IEnumerable<SettingDef> defs)
-    {
-        string? group = null;
-        foreach (var d in defs.Where(d => !d.Hidden))
-        {
-            if (d.Group != group)
-            {
-                group = d.Group;
-                SettingsList.Children.Add(new TextBlock { Text = group.ToUpper(), Style = (Style)FindResource("Caption") });
-            }
-            var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(d.Kind == SettingKind.Path ? 130 : 96) });
-            var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-            label.Children.Add(new TextBlock { Text = d.Label, Foreground = B("Txt"), TextWrapping = TextWrapping.Wrap });
-            if (d.Help != "")
-                label.Children.Add(new TextBlock { Text = d.Help, Foreground = B("Muted"), FontSize = 11, TextWrapping = TextWrapping.Wrap });
-            var box = new TextBox { Text = store.Str(d.Key), VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(box, 1);
-            row.Children.Add(label);
-            row.Children.Add(box);
-            SettingsList.Children.Add(row);
-            _fields.Add((store, d, box));
-        }
-    }
-
-    void SaveSettings()
-    {
-        foreach (var (_, d, box) in _fields)
-        {
-            var err = SettingsStore.Validate(d, box.Text.Trim());
-            if (err != null) { SettingsError.Text = $"{d.Label}: {err}"; box.Focus(); return; }
-        }
-        foreach (var (store, d, box) in _fields) store.SetNoSave(d.Key, box.Text.Trim());
-        _engine.Cfg.Save();
-        _engine.Hub.Save();
-        RegisterHubHotkeys();
-        OpenMacro(_engine.Macro!);
-        LogText.Text = "Settings saved.";
-    }
-
-    // ------------------------------------------------------------ events
-
-    void TitleBar_MouseDown(object s, MouseButtonEventArgs e) { if (e.ChangedButton == MouseButton.Left) DragMove(); }
-    void Min_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-    void Close_Click(object s, RoutedEventArgs e) => Quit();
-    void Back_Click(object s, RoutedEventArgs e) => BackToLibrary();
     void Start_Click(object s, RoutedEventArgs e) => ToggleRun();
     void Pause_Click(object s, RoutedEventArgs e) => _engine.TogglePause();
-    void Settings_Click(object s, RoutedEventArgs e) => OpenSettings();
-    void SettingsBack_Click(object s, RoutedEventArgs e) => ShowView(MacroView);
-    void SaveSettings_Click(object s, RoutedEventArgs e) => SaveSettings();
-    void ResetDefaults_Click(object s, RoutedEventArgs e) { foreach (var (_, d, box) in _fields) box.Text = d.Default; }
+    async void Restart_Click(object s, RoutedEventArgs e) => await _engine.Restart();
+    void Emergency_Click(object s, RoutedEventArgs e) => EmergencyStop();
 
-    void Quit()
+    void EmergencyStop()
     {
-        _engine.Stop();
+        _engine.EmergencyStop();
+        CloseRecordingOverlay(save: false);
+        Notify(LogLevel.Warning, "Emergency stop", "Everything stopped and all keys were released.");
+    }
+
+    // ------------------------------------------------------------ hotkeys
+
+    void RegisterHotkeys()
+    {
+        if (_hotkeys == null) return;
+        foreach (var id in _hotkeyIds) _hotkeys.Unregister(id);
+        _hotkeyIds.Clear();
+        TryHotkey(_app.Str("StartStopKey"), "Start / stop", ToggleRun);
+        TryHotkey(_app.Str("PauseKey"), "Pause", () => _engine.TogglePause());
+        TryHotkey(_app.Str("EmergencyKey"), "Emergency stop", EmergencyStop);
+        if (_engine.Macro != null)
+            foreach (var c in _engine.Macro.Calibrations)
+                if (c.HotkeySetting != "" && _engine.Cfg.Str(c.HotkeySetting) != "")
+                    TryHotkey(_engine.Cfg.Str(c.HotkeySetting), c.Label, () => RunCalibration(c, fromHotkey: true));
+    }
+
+    void TryHotkey(string key, string what, Action action)
+    {
+        try { _hotkeyIds.Add(_hotkeys!.Register(key, action)); }
+        catch (Exception ex) { _log.Add(LogLevel.Error, "Hotkeys", $"{what} ({key}): {ex.Message}"); }
+    }
+
+    void SuspendHotkeys()
+    {
+        foreach (var id in _hotkeyIds) _hotkeys?.Unregister(id);
+        _hotkeyIds.Clear();
+    }
+
+    // ------------------------------------------------------------ window chrome, tray, closing
+
+    void Min_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    void Max_Click(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    async void Close_Click(object s, RoutedEventArgs e) => await ExitApp();
+
+    void OnWindowStateChanged()
+    {
+        RootGrid.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);   // WindowChrome overhang
+        MaxBtn.Content = WindowState == WindowState.Maximized ? "" : "";
+        if (WindowState == WindowState.Minimized && _app.Bool("MinimizeToTray"))
+        {
+            Hide();
+            if (!_trayHintShown)
+            {
+                _trayHintShown = true;
+                _tray?.Balloon("MacroHub is still running", "Use the tray icon to open it, or to start, pause and stop.", LogLevel.Info);
+            }
+        }
+        UpdateTick();
+    }
+
+    void RestoreFromTray()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        UpdateTick();
+    }
+
+    void UpdateTray()
+    {
+        _tray?.Update(GlobalStatusText.Text, _engine.Macro != null, _engine.State);
+    }
+
+    async void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_exiting) return;
+        e.Cancel = true;   // Alt+F4 etc. go through the same checks as the close button
+        await ExitApp();
+    }
+
+    /// Exits after making sure no macro is left running and no settings are lost by accident.
+    public async Task ExitApp(bool force = false)
+    {
+        if (_exiting) return;
+        if (!force)
+        {
+            if (!IsVisible) RestoreFromTray();
+            if (_engine.State != RunState.Stopped)
+            {
+                var (c, _) = await Ask("A macro is running", "Stop it and close MacroHub?", new[] { "Stop and close", "Cancel" });
+                if (c != "Stop and close") return;
+            }
+            if (!await ConfirmLeaveSettings()) return;
+        }
+        _exiting = true;
+        _engine.EmergencyStop();
+        CloseRecordingOverlay(save: false);
+        _engine.WaitForWorker();
+        SuspendHotkeys();
+        _tray?.Dispose();
+        _log.Add(LogLevel.Info, "MacroHub", "Closed.");
         Application.Current.Shutdown();
+    }
+
+    // ------------------------------------------------------------ notifications
+
+    readonly Dictionary<string, DateTime> _recentToasts = new();
+
+    void OnLogAdded(LogEntry e)
+    {
+        if (_page == DashboardPage && _engine.Macro != null && e.Source == _engine.Macro.Name) RefreshRecent();
+        if (_page == ActivityPage && LogListBox.Items.Count > 0) LogListBox.ScrollIntoView(LogListBox.Items[^1]);
+        // toasts only for events that matter, never for every throw
+        if (e.Level == LogLevel.Error || (e.Level == LogLevel.Success && e.Message.StartsWith("Started"))
+            || (e.Level == LogLevel.Warning && (e.Message.StartsWith("Paused") || e.Message.StartsWith("Emergency"))))
+            Notify(e.Level, e.Level == LogLevel.Error ? "Something went wrong" : e.Source, e.Message, logIt: false);
+    }
+
+    /// Shows a toast (or a tray notification while hidden). Identical messages within 8 s are dropped.
+    public void Notify(LogLevel level, string title, string text, bool logIt = true)
+    {
+        if (logIt) _log.Add(level, "MacroHub", text);
+        var key = title + "|" + text;
+        if (_recentToasts.TryGetValue(key, out var t) && DateTime.Now - t < TimeSpan.FromSeconds(8)) return;
+        _recentToasts[key] = DateTime.Now;
+
+        if (!IsVisible || WindowState == WindowState.Minimized)
+        {
+            if (_app.Bool("TrayNotifications")) _tray?.Balloon(title, text, level);
+            return;
+        }
+        if (!_app.Bool("Toasts")) return;
+
+        var (glyph, brush) = level switch
+        {
+            LogLevel.Success => ("", "Good"),
+            LogLevel.Warning => ("", "Warn"),
+            LogLevel.Error => ("", "Bad"),
+            _ => ("", "Accent"),
+        };
+        var icon = new TextBlock { Text = glyph, Style = S("Icon"), Margin = new Thickness(0, 1, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+        icon.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        var body = new StackPanel();
+        body.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold });
+        body.Children.Add(new TextBlock { Text = text, Style = S("MutedText"), Margin = new Thickness(0, 2, 0, 0) });
+        var row = new DockPanel();
+        DockPanel.SetDock(icon, Dock.Left);
+        row.Children.Add(icon);
+        row.Children.Add(body);
+        var toast = new Border { Style = S("Card"), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 8, 0, 0), Child = row, Cursor = Cursors.Hand };
+        toast.SetResourceReference(Border.BackgroundProperty, "Card2");
+        toast.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 4, Opacity = 0.35 };
+        toast.MouseLeftButtonUp += (_, _) => ToastHost.Children.Remove(toast);
+        ToastHost.Children.Add(toast);
+        while (ToastHost.Children.Count > 3) ToastHost.Children.RemoveAt(0);
+        Theme.FadeIn(toast, 12, 220);
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(level == LogLevel.Error ? 7 : 4) };
+        timer.Tick += (_, _) => { timer.Stop(); ToastHost.Children.Remove(toast); };
+        timer.Start();
+    }
+
+    // ------------------------------------------------------------ dialog
+
+    TaskCompletionSource<string?>? _dialog;
+
+    /// In-app dialog. Returns the clicked button (null on Esc) and the text input, if one was asked for.
+    public async Task<(string? Button, string Input)> Ask(string title, string text, string[] buttons,
+        string? input = null, Func<string, string?>? validate = null)
+    {
+        _dialog?.TrySetResult(null);
+        var tcs = new TaskCompletionSource<string?>();
+        _dialog = tcs;
+        DialogTitle.Text = title;
+        DialogText.Text = text;
+        DialogError.Text = "";
+        DialogInput.Visibility = input == null ? Visibility.Collapsed : Visibility.Visible;
+        DialogInput.Text = input ?? "";
+        DialogButtons.Children.Clear();
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            var label = buttons[i];
+            bool primary = i == 0;
+            var b = new Button { Content = label, Style = S(primary ? "BtnPrimary" : "Btn"), Margin = new Thickness(8, 0, 0, 0), MinWidth = 80 };
+            b.Click += (_, _) =>
+            {
+                if (primary && input != null && validate?.Invoke(DialogInput.Text.Trim()) is { } err) { DialogError.Text = err; return; }
+                tcs.TrySetResult(label);
+            };
+            DialogButtons.Children.Add(b);
+        }
+        DialogLayer.Visibility = Visibility.Visible;
+        Theme.FadeIn(DialogCard, 10, 160);
+        if (input != null) { DialogInput.Focus(); DialogInput.SelectAll(); }
+        var result = await tcs.Task;
+        DialogLayer.Visibility = Visibility.Collapsed;
+        return (result, DialogInput.Text.Trim());
+    }
+
+    void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_capture != null) { OnCaptureKey(e); return; }
+        if (DialogLayer.Visibility == Visibility.Visible)
+        {
+            if (e.Key == Key.Escape) { _dialog?.TrySetResult(null); e.Handled = true; }
+            else if (e.Key == Key.Enter && DialogButtons.Children.Count > 0)
+            {
+                ((Button)DialogButtons.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                e.Handled = true;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ CI smoke test
+
+    /// Clicks through every page, opens a macro, switches modes, edits a setting and exits.
+    internal async Task RunSmokeTest()
+    {
+        async Task Visit(RadioButton nav) { nav.IsChecked = true; await Task.Delay(150); }
+        foreach (var nav in new[] { NavLibrary, NavDashboard, NavSettings, NavActivity, NavApp, NavAbout }) await Visit(nav);
+        var first = _macros.First(m => m.Macro != null).Macro!;
+        OpenMacro(first, navigate: true);
+        await Task.Delay(150);
+        if (DashContent.Visibility != Visibility.Visible) throw new InvalidOperationException("Dashboard didn't open.");
+        for (int i = 0; i < first.Modes.Length; i++) { SetMode(i); await Task.Delay(100); }
+        ToggleRun();   // not calibrated: must refuse with a warning, not throw
+        if (_engine.State != RunState.Stopped) throw new InvalidOperationException("Started without calibration.");
+        await Visit(NavSettings);
+        if (SettingsList.Children.Count == 0) throw new InvalidOperationException("Settings page is empty.");
+        AdvancedToggle.IsChecked = true;
+        await Task.Delay(100);
+        _draft["BetweenThrowsDelay"] = "400";
+        if (!SaveMacroSettings() || _engine.Cfg.Int("BetweenThrowsDelay") != 400) throw new InvalidOperationException("Saving settings failed.");
+        await Visit(NavApp);
+        if (AppSettingsList.Children.Count == 0) throw new InvalidOperationException("App settings page is empty.");
+        Notify(LogLevel.Success, "Smoke test", "Toast works.");
+        await Visit(NavLibrary);
+        await ExitApp(force: true);
+    }
+
+    // ------------------------------------------------------------ about
+
+    void OpenRepo_Click(object s, RoutedEventArgs e) => OpenUrl(RepoUrl);
+    void OpenReleases_Click(object s, RoutedEventArgs e) => OpenUrl(RepoUrl + "/releases/latest");
+    void OpenLogs_Click(object s, RoutedEventArgs e) { System.IO.Directory.CreateDirectory(Paths.Logs); OpenUrl(Paths.Logs); }
+    void OpenData_Click(object s, RoutedEventArgs e) => OpenUrl(Paths.Root);
+
+    void OpenUrl(string target)
+    {
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+        catch (Exception ex) { Notify(LogLevel.Error, "Couldn't open", ex.Message); }
     }
 }

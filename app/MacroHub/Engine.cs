@@ -7,27 +7,47 @@ public enum RunState { Stopped, Running, Paused }
 
 sealed class StopException : Exception { }
 
-/// A calibration the user does with a hotkey: hover something in game, press the key.
-public sealed record Calibration(string Label, string SettingKey, string HotkeySetting, int ForMode, Action<Engine> Run);
+public enum CalibrationKind { CaptureAtCursor, Toggle }
+
+/// A setup step. CaptureAtCursor: the user hovers something and it is captured (after a countdown, or on the
+/// hotkey). Toggle: press once to start (e.g. recording a route) and again to finish.
+public sealed record Calibration(string Id, string Label, string Instructions, string HotkeySetting, int ForMode,
+    CalibrationKind Kind, Action<Engine> Run, Func<SettingsStore, bool> IsDone, bool Optional = false, Func<bool>? IsActive = null);
+
+/// A row of buttons that picks one value of a setting (e.g. which spawn you're on).
+public sealed record Picker(string Label, string SettingKey, string[] Options, int ForMode, string Help = "");
+
+/// A real, tracked number shown on the dashboard.
+public sealed record Stat(string Label, string Value, string Hint = "");
+
+/// Named set of setting values the user can apply in Settings.
+public sealed record Preset(string Name, string Description, IReadOnlyDictionary<string, string> Values);
 
 /// What every game macro provides. Step() runs one loop iteration on the worker thread.
 public interface IGameMacro
 {
     string Id { get; }
     string Name { get; }
+    string Game { get; }
+    string Category { get; }
+    string Glyph { get; }            // Segoe icon glyph for the library card
     string Description { get; }
     string[] Modes { get; }
     string[] ModeHelp { get; }
     IReadOnlyList<SettingDef> Settings { get; }
     IReadOnlyList<Calibration> Calibrations { get; }
-    string CounterLabel(int mode);
+    IReadOnlyList<Picker> Pickers { get; }
+    IReadOnlyList<Preset> Presets { get; }
     string? CanStart(Engine e, int mode);
     void Reset();
     void Step(Engine e, int mode);
+    IReadOnlyList<Stat> Stats(int mode);
+    IReadOnlyList<Stat> Summary(SettingsStore c, int mode);
+    (string Label, double[] Values) Series(int mode);
 }
 
-/// Runs the active macro on a background thread. Stop/pause take effect within ~10 ms,
-/// held keys are always released, and nothing is sent while Roblox isn't focused.
+/// Runs the active macro on one background thread. Stop/pause take effect within ~10 ms, held keys are
+/// always released, and nothing is sent while Roblox isn't focused (unless a step allows background work).
 public sealed class Engine
 {
     volatile RunState _state = RunState.Stopped;
@@ -40,27 +60,30 @@ public sealed class Engine
     public SettingsStore Cfg { get; set; } = null!;
     public SettingsStore Hub { get; set; } = null!;
     public int Mode { get; set; }
-    public int Count { get; private set; }
     public DateTime? StartedAt { get; private set; }
     public DateTime? StoppedAt { get; private set; }
     public IntPtr OwnWindow { get; set; }
 
+    /// Set by a macro step that can work while Roblox is in the background (it borrows focus to click).
+    public bool AllowBackground { get; set; }
+
     public event Action? StateChanged;
-    public event Action<string>? Message;
-    public event Action? CountChanged;
+    public event Action<LogLevel, string>? Logged;
+
+    public bool IsWorkerAlive => _worker?.IsAlive == true;
 
     public bool Start()
     {
         if (_state != RunState.Stopped || Macro == null) return false;
         var err = Macro.CanStart(this, Mode);
-        if (err != null) { Msg(err); return false; }
-        WaitForWorker();
+        if (err != null) { Log(LogLevel.Warning, err); return false; }
+        if (!WaitForWorker()) { Log(LogLevel.Error, "The previous run is still finishing. Try again in a moment."); return false; }
         Macro.Reset();
-        Count = 0; StartedAt = DateTime.Now; StoppedAt = null;
-        CountChanged?.Invoke();
-        SetState(RunState.Running, "Running. Click into Roblox if it isn't focused.");
+        AllowBackground = false;
+        StartedAt = DateTime.Now; StoppedAt = null;
+        SetState(RunState.Running, LogLevel.Success, $"Started ({Macro.Modes[Mode]} mode).");
         var macro = Macro;
-        _worker = new Thread(() => Loop(macro)) { IsBackground = true, Name = "macro" };
+        _worker = new Thread(() => Loop(macro)) { IsBackground = true, Name = "macro", Priority = ThreadPriority.AboveNormal };
         _worker.Start();
         return true;
     }
@@ -68,42 +91,56 @@ public sealed class Engine
     public void Stop(string msg = "Stopped.")
     {
         if (_state == RunState.Stopped) return;
-        SetState(RunState.Stopped, msg);
+        SetState(RunState.Stopped, LogLevel.Info, msg);
         ReleaseAll();
     }
 
-    public void WaitForWorker() => _worker?.Join(1000);
+    /// Stops and lets go of every key and mouse button the macro could have pressed.
+    public void EmergencyStop()
+    {
+        if (_state != RunState.Stopped) SetState(RunState.Stopped, LogLevel.Warning, "Emergency stop.");
+        ReleaseAll();
+        foreach (var k in new[] { "W", "A", "S", "D", "Space", "LeftShift", "Up", "Down", "Left", "Right", "LButton", "RButton", "MButton" })
+            if (Input.IsDown(k)) Input.Up(k);
+    }
+
+    public async Task Restart()
+    {
+        Stop("Restarting...");
+        await Task.Run(() => WaitForWorker());
+        Start();
+    }
+
+    public bool WaitForWorker() => _worker == null || _worker.Join(2000);
 
     public void TogglePause()
     {
-        if (_state == RunState.Running) SetState(RunState.Paused, "Paused. Press " + Hub.Str("PauseKey") + " to resume.");
-        else if (_state == RunState.Paused) SetState(RunState.Running, "Resumed.");
+        if (_state == RunState.Running) SetState(RunState.Paused, LogLevel.Info, "Paused.");
+        else if (_state == RunState.Paused) SetState(RunState.Running, LogLevel.Info, "Resumed.");
     }
 
-    public void AutoPause(string msg) => SetState(RunState.Paused, msg);
+    public void AutoPause(string msg) => SetState(RunState.Paused, LogLevel.Warning, msg);
 
-    void SetState(RunState s, string? msg)
+    void SetState(RunState s, LogLevel level, string msg)
     {
         _state = s;
         if (s == RunState.Stopped) StoppedAt = DateTime.Now;
         StateChanged?.Invoke();
-        if (msg != null) Msg(msg);
+        Log(level, msg);
     }
 
-    public void Msg(string m) => Message?.Invoke(m);
-
-    public void AddCount(string m)
-    {
-        Count++;
-        CountChanged?.Invoke();
-        Msg(m);
-    }
+    public void Log(LogLevel level, string m) => Logged?.Invoke(level, m);
+    public void Msg(string m) => Log(LogLevel.Info, m);
 
     void Loop(IGameMacro macro)
     {
         try { while (true) macro.Step(this, Mode); }
         catch (StopException) { }
-        catch (Exception e) { SetState(RunState.Stopped, "Error: " + e.Message); }
+        catch (Exception e)
+        {
+            Log(LogLevel.Error, $"{e.GetType().Name}: {e.Message}");
+            if (_state != RunState.Stopped) SetState(RunState.Stopped, LogLevel.Error, "Stopped because of an error.");
+        }
         finally { ReleaseAll(); }
     }
 
@@ -135,21 +172,30 @@ public sealed class Engine
             Thread.Sleep(50);
             if (_state == RunState.Stopped) throw new StopException();
             if (_state == RunState.Running && RobloxFocused()) break;
-            if (_state == RunState.Running && !told) { Msg("Waiting for the Roblox window to be focused..."); told = true; }
+            if (_state == RunState.Running && !told) { Log(LogLevel.Warning, "Waiting for the Roblox window to be focused..."); told = true; }
         }
         foreach (var k in keys) Input.Down(k);
     }
 
-    public bool RobloxFocused() => Hub.Int("RequireRobloxFocus") == 0 || Native.ForegroundIs(Hub.Str("RobloxProcess"));
+    public bool RobloxFocused() =>
+        AllowBackground || !Hub.Bool("RequireRobloxFocus") || Native.ForegroundIs(Hub.Str("RobloxProcess"));
 
-    public (int L, int T, int W, int H)? RobloxClientRect()
+    public IntPtr RobloxWindow() => Native.FindProcessWindow(Hub.Str("RobloxProcess"));
+
+    /// Brings Roblox to the front, runs the action, then gives focus and the cursor back.
+    public void FocusBorrow(IntPtr roblox, Action action)
     {
-        var hwnd = Native.FindProcessWindow(Hub.Str("RobloxProcess"));
-        if (hwnd == IntPtr.Zero) return null;
-        Native.GetClientRect(hwnd, out var r);
-        var p = new Native.POINT();
-        Native.ClientToScreen(hwnd, ref p);
-        return (p.X, p.Y, r.Right - r.Left, r.Bottom - r.Top);
+        var prev = Native.GetForegroundWindow();
+        Native.GetCursorPos(out var cursor);
+        Native.ForceForeground(roblox);
+        Thread.Sleep(80);   // let Roblox take focus before input arrives
+        try { action(); }
+        finally
+        {
+            Thread.Sleep(30);
+            if (prev != IntPtr.Zero && prev != roblox) Native.ForceForeground(prev);
+            Native.SetCursorPos(cursor.X, cursor.Y);
+        }
     }
 
     public Native.RECT OwnWindowRect()
@@ -160,7 +206,7 @@ public sealed class Engine
 
     public void Tap(string key)
     {
-        if (Hub.Int("NudgeMouse") == 1 && Input.IsMouse(key)) { Input.MoveBy(1, 0); Input.MoveBy(-1, 0); }
+        if (Hub.Bool("NudgeMouse") && Input.IsMouse(key)) { Input.MoveBy(1, 0); Input.MoveBy(-1, 0); }
         Input.Down(key);
         Thread.Sleep(Hub.Int("KeyHoldMs"));   // plain sleep: the key must always come back up
         Input.Up(key);
@@ -177,6 +223,8 @@ public sealed class Engine
         Input.Up(key);
         lock (_lock) _held.Remove(key);
     }
+
+    public int HeldCount { get { lock (_lock) return _held.Count; } }
 
     public void HoldFor(string key, int ms)
     {
