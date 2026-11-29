@@ -194,22 +194,30 @@ public partial class MainWindow
         {
             bool isDone = k.IsDone(c), active = k.IsActive?.Invoke() == true;
             var hotkey = k.HotkeySetting != "" ? c.Str(k.HotkeySetting) : "";
-            var row = new Grid { Margin = new Thickness(0, 2, 0, 2), ToolTip = k.Instructions + (hotkey != "" ? $" Hotkey: {hotkey}." : "") };
+            var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var icon = new TextBlock { Text = active ? "" : isDone ? "" : "", Style = S("Icon"), FontSize = 12 };
+            var icon = new TextBlock { Text = active ? "" : isDone ? "" : "", Style = S("Icon"), FontSize = 12, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0) };
             icon.SetResourceReference(TextBlock.ForegroundProperty, active ? "Red" : isDone ? "Good" : k.Optional ? "Muted" : "Warn");
             row.Children.Add(icon);
 
-            var label = new TextBlock { Text = k.Label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-            if (k.Optional && !isDone) label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            // name, then the how-to in plain words right under it (not hidden in a tooltip)
+            var label = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
+            var name = new TextBlock { Text = k.Label, TextWrapping = TextWrapping.Wrap };
+            if (k.Optional && !isDone) name.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            label.Children.Add(name);
+            label.Children.Add(new TextBlock
+            {
+                Text = k.Instructions + (hotkey != "" ? $" Or press {hotkey} while hovering." : ""),
+                Style = S("MutedText"), FontSize = 12, Margin = new Thickness(0, 2, 0, 0),
+            });
             Grid.SetColumn(label, 1);
             row.Children.Add(label);
 
             string btnText = k.Kind == CalibrationKind.Toggle ? (active ? "Stop" : isDone ? "Re-record" : "Record") : (isDone ? "Redo" : "Calibrate");
-            var btn = new Button { Content = btnText, Style = S(active ? "BtnDanger" : "BtnGhost"), Height = 28, Padding = new Thickness(10, 0, 10, 0) };
+            var btn = new Button { Content = btnText, Style = S(active ? "BtnDanger" : "BtnGhost"), Height = 28, Padding = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top };
             if (!active) btn.SetResourceReference(Button.ForegroundProperty, isDone ? "Muted" : "Accent");
             btn.Click += (_, _) => RunCalibration(k, fromHotkey: false);
             Grid.SetColumn(btn, 2);
