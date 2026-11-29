@@ -1,65 +1,95 @@
-# Macro Hub
+# MacroHub
 
-A small Windows app that runs Roblox macros, starting with **Throw Food For Animals**.
-It only sends normal keyboard and mouse input and reads the screen. It doesn't inject code,
-read game memory or change the Roblox client.
+A Windows app that runs macros for Roblox games, starting with **Throw Food For Animals**.
+It only sends normal keyboard and mouse input and reads the screen. It doesn't inject code, read or change
+game memory, modify the Roblox client or touch anti-cheat.
 
-> **Download:** **[MacroHub.exe](https://github.com/mxyyxml/THROW/releases/latest/download/MacroHub.exe)**. Put it in its own folder (e.g. `Desktop\MacroHub`) and double-click it. There's nothing to install.
-> Windows SmartScreen may warn because the exe isn't code-signed: click *More info → Run anyway*.
+## Download
 
-Settings are saved in a `settings` folder next to the exe, so keep the exe in a folder you can write to.
+| File | What it is |
+|------|-----------|
+| **[MacroHub-Setup.exe](https://github.com/mxyyxml/THROW/releases/latest/download/MacroHub-Setup.exe)** | Installer with Start menu and desktop shortcuts and an uninstaller. Recommended. |
+| [MacroHub.exe](https://github.com/mxyyxml/THROW/releases/latest/download/MacroHub.exe) | Portable: one file, nothing to install. |
+| [MacroHub-portable.zip](https://github.com/mxyyxml/THROW/releases/latest/download/MacroHub-portable.zip) | Portable exe with this README and the release notes. |
 
-## Using it
+The files aren't code-signed, so Windows SmartScreen may warn the first time: click *More info → Run anyway*.
+Requires 64-bit Windows 10 or 11. Nothing else is needed; .NET is built in.
 
-1. Start the app. A loader runs, then the **Library** shows the available games.
-2. Click **Open** on Throw Food For Animals.
-3. Pick a mode, do the one-time setup (the **Setup** box shows what's missing), then press **F6** in Roblox.
+## The app
 
-| Key | Action |
-|-----|--------|
-| F6 | Start / stop. It stops within about 10 ms and releases every held key. |
-| F7 | Pause / resume |
-| F8 | Close the app |
-| F9 | Calibrate the throw meter |
-| F10 | Calibrate the 2x bonus pop-up |
+- **Library**: every macro as a card, with search and category filters. A macro that fails to load shows as *Unavailable* with the reason; it doesn't crash the app.
+- **Dashboard**: status, controls (Start, Pause/Resume, Restart, Emergency stop), live statistics, a chart, setup progress, the current configuration and recent activity. Every number shown is actually measured; nothing is made up.
+- **Macro settings**: profiles (new, rename, delete, switch), presets, import/export, and grouped settings with switches, sliders, dropdowns and key capture. *Show advanced* reveals the technical options. Nothing changes until you click **Save**, and you're warned before leaving with unsaved changes.
+- **Activity**: a timestamped log with Info/Success/Warning/Error levels, filters, Clear and Export. It can also write a daily file in the logs folder.
+- **App settings**: global hotkeys, theme (Dark/Midnight), accent colour, animations (follows Windows by default), start minimized, minimize to tray, notifications and logging.
+- **System tray**: open, start/stop, pause/resume and exit. Closing the window always stops a running macro first; it never keeps running unseen.
 
-All keys can be changed in **Settings**. The macro only acts while Roblox is the focused window. If you click away, it lets go of keys and waits.
+**Global hotkeys** (work while Roblox is in front, and can be changed in App settings):
+- **F6**: start / stop
+- **F7**: pause / resume
+- **F8**: emergency stop (stops and releases every key and mouse button)
+
+Each macro also has its own calibration hotkeys.
+
+Settings are stored in `%LocalAppData%\MacroHub` (profiles, app settings, logs), so they survive updates and uninstalling. To keep everything next to the exe instead, create an empty file called `portable.txt` beside `MacroHub.exe`. Settings from 3.x (the old `settings` folder next to the exe) are imported automatically the first time.
 
 ## Throw Food For Animals
 
-**Throw mode** (stand on the throw line):
-1. Let the power meter show, hover the middle of the green zone while the moving cursor isn't on it, and press **F9**.
-2. Press **F6**. On every cycle the macro:
-   - holds the **walk key** (default `S`) until the meter shows, which means you're back on the line;
-   - waits for the cursor to touch green and clicks at once for PERFECT;
-   - waits for the food to land, then runs the optional extra walk steps and repeats.
+### What the game does (research)
+From community guides (bloxodes.com, ofzenandcomputing.com, axeetech.com, throwfoodforanimals.net, November 2026):
+1. You stand on the throwing pad at your plot. A power meter (0–20) appears and its cursor moves up and down. Clicking stops it: green at the top is PERFECT (about +20 power).
+2. The food flies by power, animals in that zone come for it, and caught animals go to your backpack. You then put them in your plot's pen.
+3. Training on your plot's pull-up bar is automatic. A **purple x2 prompt** pops up every few seconds and gives bonus reps when clicked.
 
-   While it waits for the meter, it also clicks once a second to get past "tap to skip / continue" screens.
-3. If the walk goes the wrong way, change **Walk key** in Settings (usually `w` or `s`, depending on where you end up after a throw and where the camera faces). For a fixed route, use **Extra walk after each throw**, e.g. `s:1200, a:300, wait:500`.
+The guides don't document the plot or spawn layout: not where each of the 5 spawns is, nor the walk from each one to the line. So MacroHub doesn't guess routes. You record each route once and it recognises which spawn you're at.
 
-**Train mode** (stand on the pull-up bar; reps happen on their own):
-1. When a 2x bonus pop-up appears, hover its main colour and press **F10**.
-2. Press **F6**. The macro scans the Roblox window every 100 ms. When it finds a patch of that colour big enough to be the pop-up, it moves the mouse to the centre and clicks.
-3. The log shows how far apart the pop-ups actually are ("5.1 s since last, avg 4.9 s"), so you can tune **Wait after a click** to match.
+### Throw mode
+1. **Calibrate the meter**: on the Dashboard, under Setup → *Meter green zone* → **Calibrate**. You get a 4-second countdown to hover the middle of the green zone while the moving cursor isn't on it. Or hover it and press **F9**.
+2. *Optional*: **Meter frame**. Capture a part of the meter that never changes colour. This makes detection stricter.
+3. **Record the walk-back route**: pick the spawn number (1–5), go to where you spawn after a throw, click **Record** (or press **F11**), walk to the throw line in Roblox, then click **Stop recording** (or press F11 again). Do this once for each spawn you get. When you start recording, MacroHub saves a small thumbnail of the view so it can recognise that spawn later.
+4. Stand on the line and press **F6**. Each cycle, it:
+   - waits for the meter and clicks the moment the cursor reaches green;
+   - checks that the meter disappeared, and clicks again if the game didn't take the click;
+   - waits for the catch, recognises your spawn and replays that spawn's route;
+   - stops walking as soon as the meter appears.
 
-**Tuning**
-- You get GREAT instead of PERFECT: press F9 a little before the green zone, along the cursor's path.
-- It keeps auto-pausing with "Too many misses": recalibrate (the meter moved, or the resolution changed), or check the walk key.
-- Train mode clicks the wrong thing: press F10 on a more unusual part of the pop-up, or raise **Min pop-up size**.
+   After two misses it walks back again. After the miss limit (default 5) it pauses itself and tells you why.
 
-If Roblox runs as administrator, run Macro Hub as administrator too.
+Turn off *Recognise my spawn automatically* in Settings to always use the spawn picked on the dashboard.
+
+### Train mode
+1. Stand on the pull-up bar. When the purple x2 prompt appears, click **Calibrate** under *Purple x2 prompt* and hover its purple area. Or hover it and press **F10**.
+2. Press **F6**. MacroHub looks for the prompt every 150 ms, moves the mouse to its centre and clicks. If the prompt is still there, it clicks again and counts a miss. The dashboard charts the measured time between prompts.
+
+### Using your PC while it runs
+Roblox only accepts game input while its window is focused, and it pauses itself when minimized.
+- **Train mode works in the background** (on by default): MacroHub reads the Roblox window even behind other windows. When a prompt appears, it switches to Roblox for about 0.2 s to click, then puts your window and cursor back. You'll see a brief flicker; keystrokes typed in that instant can go to Roblox. Don't minimize Roblox.
+- **Throw mode needs Roblox in front.** It holds movement keys for seconds and times clicks to the millisecond, which isn't possible in the background with normal input. If you click away, it pauses itself and carries on when Roblox is back in front. The best legitimate alternative is to let it throw while you're away, or run Roblox on a second PC or virtual machine.
+
+### Tuning
+- Getting GREAT instead of PERFECT: calibrate a few pixels before the green zone's centre, along the cursor's path.
+- "Couldn't recognise the spawn": lower *Spawn match needed* (Advanced), or re-record that spawn's route from where you actually appear.
+- Laggy game: apply the **Laggy PC / server** preset in Macro settings.
 
 ## Adding another game
+1. Add a class implementing `IGameMacro` in `app/MacroHub/Macros/`. Use `ThrowFoodForAnimals.cs` as the example: it declares its settings, calibrations, pickers, presets, statistics and `Step()`.
+2. List it in `MacroCatalog.cs`.
 
-1. Copy `app/MacroHub/Macros/ThrowFoodForAnimals.cs` to a new class that implements `IGameMacro`. It declares its modes, settings, calibrations and `Step()`.
-2. Add it to the `_macros` list at the top of `MainWindow.xaml.cs`.
+The library, dashboard, settings, profiles, hotkeys, tray and safety checks then work for it automatically.
 
-The library, settings page, hotkeys, start/stop/pause and the safety checks work for it automatically.
+## Building and testing
+Every push runs on GitHub Actions (`.github/workflows/build-exe.yml`) on Windows:
+1. The unit tests (`tests/MacroHub.Tests`) cover settings validation, profiles and migration, import/export, routes, screen detection, the macro catalog, and engine start/stop/pause/error recovery/key release.
+2. `dotnet publish` builds the single-file exe, with the icon and version info embedded.
+3. `MacroHub.exe --selftest` runs, then `MacroHub.exe --smoketest`, which opens the real window, visits every page, opens the macro, switches modes, saves a setting and exits.
+4. Inno Setup builds the installer, and the zip is packaged.
+5. Everything is published to the `latest` release.
 
-## Building
-
-Every push builds the exe on GitHub Actions (`.github/workflows/build-exe.yml`) and runs its self-test (`MacroHub.exe --selftest`). The result is published to the `latest` release. To build locally, use the .NET 8 SDK:
-
+Build locally with the .NET 8 SDK:
 ```
+dotnet test tests/MacroHub.Tests/MacroHub.Tests.csproj
 dotnet publish app/MacroHub/MacroHub.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
 ```
+The icon is generated by `app/MacroHub/Assets/make_icon.py` (Python + Pillow).
+
+**Not tested automatically:** anything that needs the real game. That covers meter timing and PERFECT rate, spawn recognition, route replay, x2 prompt detection, background clicks, and how the tray and toasts look on a real desktop. Check those in-game.
