@@ -85,6 +85,7 @@ Roblox only accepts game input while its window is focused, and it pauses itself
 - **Throw mode needs Roblox in front.** It holds movement keys for seconds and times clicks to the millisecond, which isn't possible in the background with normal input. If you click away, it pauses itself and carries on when Roblox is back in front. The best legitimate alternative is to let it throw while you're away, or run Roblox on a second PC or virtual machine.
 
 ### Tuning
+- **Speed profile** (Macro settings → Speed): Balanced uses your delays as set, Fast uses 70 % of them and Maximum 50 %. Only the waits after actions are scaled; timeouts that protect against getting stuck are not.
 - Getting GREAT instead of PERFECT: calibrate a few pixels before the green zone's centre, along the cursor's path.
 - "Couldn't recognise the spawn": lower *Spawn match needed* (Advanced), or re-record that spawn's route from where you actually appear.
 - Laggy game: apply the **Laggy PC / server** preset in Macro settings.

@@ -1,3 +1,11 @@
+# MacroHub 4.4
+
+## New in 4.4
+- Faster screen checks: pixel reads reuse one set of drawing objects instead of creating three per read (measured in CI, see the test log). Arrival checks look every 10 ms instead of 50 ms.
+- Speed profile (Balanced / Fast / Maximum) in Macro settings scales every 'wait after' delay. Safety timeouts are never shortened.
+- Progression dashboard: bars bought and average cycle time (measured).
+- Session report in the activity log whenever a macro stops.
+
 # MacroHub 4.3
 
 ## New in 4.3

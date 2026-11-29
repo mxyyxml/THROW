@@ -38,6 +38,9 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         new("Mode", "State", "Mode", "0", Hidden: true, Max: 2),
         new("Spawn", "State", "Spawn", "0", Hidden: true, Max: Spawns - 1),
 
+        new("Speed", "Speed", "Speed profile", "Balanced", SettingKind.Choice,
+            "Scales every 'wait after' delay below. Balanced = as set. Fast = 70 %. Maximum = 50 % (best on a smooth game; watch the first cycles). Safety timeouts are never shortened.",
+            "Balanced|Fast|Maximum"),
         new("ThrowKey", "Controls", "Throw / click button", "LButton", SettingKind.Key,
             "What stops the power meter and clicks the x2 prompt. The game uses the left mouse button."),
         new("StartKey", "Controls", "Key before each throw", "", SettingKind.Key,
@@ -216,6 +219,10 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         new(id, label, help, hotkey, modes, CalibrationKind.Toggle, e => ToggleRecording(e, prefix, fingerprint),
             c => c.Str(prefix + SpawnIndex(c)) != "" || extraDone?.Invoke(c) == true, IsActive: () => _recordingRoute == prefix);
 
+    /// A "wait after" delay scaled by the speed profile. Timeouts and the timed-click delay are not scaled.
+    static int W(SettingsStore c, string key) =>
+        (int)(c.Int(key) * (c.Str("Speed") switch { "Fast" => 0.7, "Maximum" => 0.5, _ => 1.0 }));
+
     static int SpawnIndex(SettingsStore c) => Math.Clamp(c.Int("Spawn"), 0, Spawns - 1);
     static string RouteKey(SettingsStore c) => "Route" + SpawnIndex(c);
 
@@ -290,7 +297,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
             _lastSpawn = -1; _lastMatch = 0;
             _lastBonus = null; _cycleStart = null;
             _gaps.Clear(); _cycles.Clear();
-            _phase = Phase.Training; _cycle = 1; _cycleOk = _totalFailed = _purchases = 0; _trainedSecs = 0; _shopDone = false;
+            _phase = Phase.Training; _cycle = 1; _cycleOk = _totalFailed = _purchases = 0; _trainedSecs = 0; _shopDone = false; _bars = 0; _cycleBegan = DateTime.Now; _cycleSecs.Clear();
             _phaseStart = _trainStart = DateTime.Now; _lastUpgrade = "—";
         }
     }
@@ -443,7 +450,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
             else if (_fails == 2)
                 WalkBack(e);   // maybe we're not on the line: try the walk once more before giving up
         }
-        e.Wait(c.Int("BetweenThrowsDelay"));
+        e.Wait(W(c, "BetweenThrowsDelay"));
     }
 
     /// True if a throw went out; false if the meter never showed or the cursor never reached green.
@@ -468,7 +475,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
                 e.Tap(c.Str("ThrowKey"));
             }
         }
-        e.Wait(c.Int("AfterThrowDelay"));
+        e.Wait(W(c, "AfterThrowDelay"));
         return true;
     }
 
@@ -492,7 +499,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
     void WalkBack(Engine e)
     {
         var c = e.Cfg;
-        e.Wait(c.Int("RouteStartDelay"));
+        e.Wait(W(c, "RouteStartDelay"));
         int spawn = PickSpawn(e);
         var route = RouteRecorder.Parse(c.Str("Route" + spawn));
         lock (_statLock) { _walks++; _lastSpawn = spawn; }
@@ -637,7 +644,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
                 {
                     lock (_statLock) _bonusMisses++;
                     e.Log(LogLevel.Warning, "A x2 prompt didn't react to two clicks. If this keeps happening, recalibrate it.");
-                    e.Wait(c.Int("BonusCooldown"));
+                    e.Wait(W(c, "BonusCooldown"));
                     return;
                 }
             }
@@ -656,9 +663,9 @@ public sealed class ThrowFoodForAnimals : IGameMacro
                 _lastBonus = now;
             }
             e.Log(LogLevel.Info, $"Clicked x2 bonus #{_bonuses}{note}.");
-            e.Wait(c.Int("BonusCooldown"));
+            e.Wait(W(c, "BonusCooldown"));
         }
-        e.Wait(c.Int("TrainPollMs"));
+        e.Wait(W(c, "TrainPollMs"));
     }
 
     /// Screen position of the x2 prompt, or null.
@@ -692,7 +699,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         void Do()
         {
             Input.MoveTo(x, y);
-            e.Wait(e.Cfg.Int("BonusHoverMs"));
+            e.Wait(W(e.Cfg, "BonusHoverMs"));
             e.Tap(e.Cfg.Str("ThrowKey"));
         }
         if (e.AllowBackground && !Native.ForegroundIs(e.Hub.Str("RobloxProcess"))) e.FocusBorrow(hwnd, Do);
@@ -708,6 +715,9 @@ public sealed class ThrowFoodForAnimals : IGameMacro
     int _cycle = 1, _cycleOk, _totalFailed, _purchases;
     DateTime _phaseStart = DateTime.Now, _trainStart = DateTime.Now;
     double _trainedSecs;
+    int _bars;
+    DateTime _cycleBegan = DateTime.Now;
+    readonly List<double> _cycleSecs = new();
     string _lastUpgrade = "—";
     bool _shopDone;
     (int TrainSecs, int ThrowTarget, int ThrowMaxSecs, int Every, bool Upgrades) _plan = (300, 20, 600, 1, true);
@@ -748,6 +758,8 @@ public sealed class ThrowFoodForAnimals : IGameMacro
             if (prev == Phase.Training) _trainedSecs += (DateTime.Now - _trainStart).TotalSeconds;
             if (next == Phase.Training)
             {
+                _cycleSecs.Add((DateTime.Now - _cycleBegan).TotalSeconds);
+                _cycleBegan = DateTime.Now;
                 _cycle++;
                 _cycleOk = 0;
                 _trainStart = DateTime.Now;
@@ -757,7 +769,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
             _phaseStart = DateTime.Now;
         }
         e.Log(LogLevel.Info, $"Cycle {_cycle}: {Describe(next)}.");
-        e.Wait(c.Int("PhasePauseMs"));
+        e.Wait(W(c, "PhasePauseMs"));
     }
 
     Phase Pause(Engine e, string msg)
@@ -782,7 +794,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         {
             e.CheckState();
             if (condition()) return true;
-            Thread.Sleep(50);
+            Thread.Sleep(10);
         }
         return condition();
     }
@@ -808,7 +820,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         while ((DateTime.Now - _trainStart).TotalSeconds < _plan.TrainSecs)
         {
             if (c.Str("BonusColor") != "") TrainStep(e);   // looks for and clicks the x2 prompt, waits the poll interval
-            else e.Wait(c.Int("TrainPollMs"));
+            else e.Wait(W(c, "TrainPollMs"));
             if ((DateTime.Now - lastCheck).TotalSeconds >= 10)
             {
                 lastCheck = DateTime.Now;
@@ -868,7 +880,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
             return Phase.Throwing;
         }
         e.Log(LogLevel.Warning, $"Throw failed ({_fails}/{c.Int("MaxFailures")} in a row).");
-        e.Wait(c.Int("RetryDelayMs"));
+        e.Wait(W(c, "RetryDelayMs"));
         if (_fails == 2) WalkBack(e);   // maybe knocked off the line: walk back once before giving up
         if (_fails < c.Int("MaxFailures")) return Phase.Throwing;
         _fails = 0;
@@ -930,7 +942,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
             e.Log(LogLevel.Warning, $"{label}: the button didn't change after clicking, so it's not counted. Skipped for this visit.");
             return false;
         }
-        lock (_statLock) { _purchases++; _lastUpgrade = $"{label} ({DateTime.Now:HH:mm})"; }
+        lock (_statLock) { _purchases++; if (point == "BarBuy") _bars++; _lastUpgrade = $"{label} ({DateTime.Now:HH:mm})"; }
         e.Log(LogLevel.Success, $"Bought {label}.");
         return true;
     }
@@ -1003,6 +1015,8 @@ public sealed class ThrowFoodForAnimals : IGameMacro
             new("Failed throws", _totalFailed.ToString(), "All cycles"),
             new("Cycle", _cycle.ToString()),
             new("Upgrades bought", _purchases.ToString(), "Purchases confirmed by the button changing"),
+            new("Bars bought", _bars.ToString(), "Pull-up bar purchases confirmed by the button changing"),
+            new("Avg cycle", _cycleSecs.Count == 0 ? "—" : Clock(_cycleSecs.Average()), "Measured over completed cycles"),
             new("Last upgrade", _lastUpgrade),
             new("Next shop visit", eta, "Estimate from the training time and your measured time per throw"),
             new("Time trained", Clock(_trainedSecs + (training ? trained : 0)), "All cycles"),

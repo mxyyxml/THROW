@@ -151,9 +151,19 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------ engine state
 
+    RunState _lastState = RunState.Stopped;
+
     void OnStateChanged()
     {
         var s = _engine.State;
+        if (s == RunState.Stopped && _lastState != RunState.Stopped && _engine.Macro is { } ran)
+        {
+            // session report: only numbers the macro actually measured
+            var t = (_engine.StoppedAt ?? DateTime.Now) - (_engine.StartedAt ?? DateTime.Now);
+            _log.Add(LogLevel.Info, ran.Name, $"Session report ({ran.Modes[_engine.Mode]}, {t:h\\:mm\\:ss}): "
+                + string.Join(" · ", ran.Stats(_engine.Mode).Where(x => x.Value != "—").Select(x => $"{x.Label} {x.Value}")));
+        }
+        _lastState = s;
         string text = _engine.Macro == null ? "Idle" : s switch
         {
             RunState.Running => $"Running · {_engine.Macro.Name}",
