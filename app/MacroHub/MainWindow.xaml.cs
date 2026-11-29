@@ -122,7 +122,7 @@ public partial class MainWindow : Window
             var open = new Button { Content = "Open  →", Style = (Style)FindResource("Flat"), Background = B("Accent") };
             open.Click += (_, _) => OpenMacro(m);
             body.Children.Add(open);
-            GameList.Children.Add(new Border { Style = (Style)FindResource("Card"), Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(14), Child = body });
+            GameList.Children.Add(new Border { Style = (Style)FindResource("CardBox"), Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(14), Child = body });
         }
     }
 
@@ -204,7 +204,7 @@ public partial class MainWindow : Window
             if (!needed) text += "   (other mode)";
             SetupList.Children.Add(new Border
             {
-                Style = (Style)FindResource("Card"), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 6),
+                Style = (Style)FindResource("CardBox"), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 6),
                 Child = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = B(!needed ? "Muted" : done ? "Good" : "Warn") },
             });
         }

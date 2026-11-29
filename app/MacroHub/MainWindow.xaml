@@ -35,7 +35,7 @@
                     <TextBlock Text="Library" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Txt}"/>
                     <TextBlock Text="Pick a game to open its macro." Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
                     <StackPanel x:Name="GameList"/>
-                    <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                    <Border Style="{StaticResource CardBox}" Margin="0,10,0,0">
                         <TextBlock Text="More games coming soon" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
                     </Border>
                 </StackPanel>
@@ -56,13 +56,13 @@
                     <UniformGrid x:Name="ModeBar" Rows="1"/>
 
                     <UniformGrid Columns="2" Margin="0,12,0,0">
-                        <Border Style="{StaticResource Card}" Margin="0,0,4,0">
+                        <Border Style="{StaticResource CardBox}" Margin="0,0,4,0">
                             <StackPanel>
                                 <TextBlock x:Name="CountLabel" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
                                 <TextBlock x:Name="CountText" Text="0" Foreground="{StaticResource Txt}" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource Card}" Margin="4,0,0,0">
+                        <Border Style="{StaticResource CardBox}" Margin="4,0,0,0">
                             <StackPanel>
                                 <TextBlock Text="SESSION" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
                                 <TextBlock x:Name="TimeText" Text="0:00" Foreground="{StaticResource Txt}" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"/>
@@ -73,7 +73,7 @@
                     <TextBlock Text="SETUP" Style="{StaticResource Caption}"/>
                     <StackPanel x:Name="SetupList"/>
 
-                    <Border Style="{StaticResource Card}" Margin="0,12,0,0" MinHeight="48">
+                    <Border Style="{StaticResource CardBox}" Margin="0,12,0,0" MinHeight="48">
                         <TextBlock x:Name="LogText" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                     </Border>
 
