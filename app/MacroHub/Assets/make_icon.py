@@ -1,54 +1,36 @@
-"""Draws the MacroHub icon (a central hub with three connected nodes) and writes
-MacroHub.ico (16-256 px) and MacroHub.png. Run: python3 make_icon.py"""
-import math
+"""Draws the MacroHub mark: an "M" monogram on a graphite tile whose middle stroke is an amber
+"press" chevron. Writes MacroHub.ico (16-256 px) and MacroHub.png. Run: python3 make_icon.py"""
 import os
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-S = 1024  # draw large, downscale for clean edges
+S = 1024  # drawn large, downscaled for clean edges
+
+GRAPHITE = (30, 32, 38, 255)
+RIM = (66, 70, 80, 255)        # keeps the tile visible on dark taskbars
+WHITE = (236, 234, 228, 255)   # warm off-white legs
+AMBER = (232, 163, 61, 255)    # the one accent colour of the brand
 
 
-def lerp(a, b, t):
-    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
-
-
-def draw(size=S, simple=False):
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    # diagonal violet gradient tile
-    top, bottom = (124, 92, 255), (64, 44, 190)
-    grad = Image.new("RGBA", (size, size))
-    gp = grad.load()
-    for y in range(size):
-        for x in range(size):
-            gp[x, y] = lerp(top, bottom, (x + y) / (2 * size)) + (255,)
-    mask = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, size - 1, size - 1], radius=int(size * 0.23), fill=255)
-    img.paste(grad, (0, 0), mask)
-
-    d = ImageDraw.Draw(img)
-    c = size / 2
-    white = (255, 255, 255, 255)
-    ring_r, ring_w = size * 0.17, size * (0.075 if simple else 0.06)
-    node_r, spoke_w, reach = size * (0.09 if simple else 0.075), size * (0.065 if simple else 0.05), size * 0.33
-    for deg in (-90, 30, 150):  # top, lower-right, lower-left
-        a = math.radians(deg)
-        nx, ny = c + reach * math.cos(a), c + reach * math.sin(a)
-        sx, sy = c + ring_r * math.cos(a), c + ring_r * math.sin(a)
-        d.line([(sx, sy), (nx, ny)], fill=white, width=int(spoke_w))
-        d.ellipse([nx - node_r, ny - node_r, nx + node_r, ny + node_r], fill=white)
-    d.ellipse([c - ring_r, c - ring_r, c + ring_r, c + ring_r], outline=white, width=int(ring_w))
-    dot = size * 0.06
-    d.ellipse([c - dot, c - dot, c + dot, c + dot], fill=white)
-    return img
+def mark(size: int = S) -> Image.Image:
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    rim = max(1, round(size * 0.012))
+    d.rounded_rectangle([0, 0, size - 1, size - 1], radius=round(size * 0.2), fill=RIM)
+    d.rounded_rectangle([rim, rim, size - 1 - rim, size - 1 - rim], radius=round(size * 0.2) - rim, fill=GRAPHITE)
+    w = size * 0.12                                   # stroke width
+    x0, x1, y0, y1 = size * 0.25, size * 0.75, size * 0.24, size * 0.76
+    d.rectangle([x0 - w / 2, y0, x0 + w / 2, y1], fill=WHITE)
+    d.rectangle([x1 - w / 2, y0, x1 + w / 2, y1], fill=WHITE)
+    tip, thick = size * 0.56, w * 1.25
+    d.polygon([(x0 + w / 2, y0), (size / 2, tip), (x1 - w / 2, y0),
+               (x1 - w / 2, y0 + thick), (size / 2, tip + thick), (x0 + w / 2, y0 + thick)], fill=AMBER)
+    return im
 
 
 def main():
-    big = draw()
-    small = draw(simple=True)  # thicker strokes read better at 16-32 px
-    frames = []
-    for px in (16, 24, 32, 48, 64, 128, 256):
-        src = small if px <= 32 else big
-        frames.append(src.resize((px, px), Image.LANCZOS))
+    big = mark()
+    frames = [big.resize((px, px), Image.LANCZOS) for px in (16, 24, 32, 48, 64, 128, 256)]
     frames[-1].save(os.path.join(HERE, "MacroHub.ico"), sizes=[f.size for f in frames], append_images=frames[:-1])
     big.resize((256, 256), Image.LANCZOS).save(os.path.join(HERE, "MacroHub.png"))
 
