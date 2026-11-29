@@ -90,7 +90,7 @@ public partial class MainWindow
         RestartBtn.IsEnabled = !stopped;
         foreach (var rb in ModeBarButtons()) rb.IsEnabled = stopped;
         DashProfileCombo.IsEnabled = stopped;
-        HotkeyHint.Text = $"{_app.Str("StartStopKey")} start / stop   ·   {_app.Str("PauseKey")} pause   ·   {_app.Str("EmergencyKey")} emergency stop — these work while Roblox is in front.";
+        HotkeyHint.Text = $"{_app.Str("StartStopKey")} start / stop   ·   {_app.Str("PauseKey")} pause   ·   {_app.Str("EmergencyKey")} emergency stop   ·   {CaptureKey} capture — these work while Roblox is in front.";
         RefreshSessionLine();
     }
 
@@ -210,7 +210,10 @@ public partial class MainWindow
             label.Children.Add(name);
             label.Children.Add(new TextBlock
             {
-                Text = k.Instructions + (hotkey != "" ? $" Or press {hotkey} while hovering." : ""),
+                Text = k.Instructions + (k.Kind == CalibrationKind.Toggle
+                        ? $" Click Record, walk it, press {CaptureKey} to finish."
+                        : $" Click Calibrate, hover it in the game, press {CaptureKey}.")
+                    + (hotkey != "" ? $" Shortcut: just hover and press {hotkey}." : ""),
                 Style = S("MutedText"), FontSize = 12, Margin = new Thickness(0, 2, 0, 0),
             });
             Grid.SetColumn(label, 1);
@@ -230,9 +233,38 @@ public partial class MainWindow
 
     void NextStep_Click(object s, RoutedEventArgs e) { if (_nextStep != null) RunCalibration(_nextStep, fromHotkey: false); }
 
-    /// Runs a setup step. From the dashboard a capture gets a countdown so you can move the mouse into the game;
-    /// from its hotkey it captures right away.
-    async void RunCalibration(Calibration k, bool fromHotkey)
+    // ---- capture key: Calibrate arms a step, the capture key (default F12) captures it under the mouse, no time limit
+    Calibration? _armed;
+    CountdownOverlay? _armedOverlay;
+
+    string CaptureKey => _app.Str("CaptureKey");
+
+    void Arm(Calibration k)
+    {
+        Disarm();
+        _armed = k;
+        _armedOverlay = CountdownOverlay.Waiting(k.Label, k.Instructions, CaptureKey, Disarm);
+    }
+
+    void Disarm()
+    {
+        _armedOverlay?.Close();
+        _armedOverlay = null;
+        _armed = null;
+    }
+
+    /// The capture key: captures the armed step, or stops a route recording.
+    void OnCaptureKey()
+    {
+        if (_engine.Macro == null) return;
+        if (_armed is { } k) { Disarm(); RunCalibration(k, fromHotkey: true); return; }
+        if (_engine.Macro.Calibrations.FirstOrDefault(c => c.IsActive?.Invoke() == true) is { } rec) { RunCalibration(rec, fromHotkey: true); return; }
+        Notify(LogLevel.Info, "Nothing to capture", "Click Calibrate on a setup step first, then hover it and press " + CaptureKey + ".", logIt: false);
+    }
+
+    /// Runs a setup step. From the dashboard a capture is armed and waits for the capture key;
+    /// from a hotkey it captures right away.
+    void RunCalibration(Calibration k, bool fromHotkey)
     {
         if (_engine.Macro == null) return;
         if (_engine.State == RunState.Running) { Notify(LogLevel.Warning, "Macro running", "Pause or stop the macro before calibrating."); return; }
@@ -247,7 +279,7 @@ public partial class MainWindow
             }
             else
             {
-                if (!fromHotkey && !await CountdownOverlay.Run(k.Label, k.Instructions, 4)) return;
+                if (!fromHotkey) { Arm(k); return; }
                 k.Run(_engine);
                 Notify(LogLevel.Success, "Calibrated", k.Label + " saved.", logIt: false);
             }
@@ -267,12 +299,13 @@ public partial class MainWindow
         CloseRecordingOverlay(save: false);
         var key = k.HotkeySetting != "" ? _engine.Cfg.Str(k.HotkeySetting) : "";
         _recordingOverlay = CountdownOverlay.Recording(k.Label,
-            $"Walk the route in Roblox, then click Stop{(key != "" ? $" or press {key}" : "")}.",
+            $"Walk the route in Roblox, then press {CaptureKey}{(key != "" ? $" (or {key})" : "")} or click Stop.",
             () => RunCalibration(k, fromHotkey: true));
     }
 
     void CloseRecordingOverlay(bool save)
     {
+        Disarm();
         _recordingOverlay?.Close();
         _recordingOverlay = null;
     }

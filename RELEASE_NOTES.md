@@ -1,5 +1,8 @@
 # MacroHub 5.1
 
+## Calibration without a time limit
+- New **Capture key** (default F12, App settings → Global hotkeys). Click **Calibrate** on a setup step, take as long as you need to hover the spot in the game, then press F12. The 4-second countdown is gone. F12 also finishes a route recording. Each step's instructions now show in the Setup list, and the per-step shortcuts (F9/F10/F11) still work.
+
 ## New: Fisch
 A second macro in the Library, separate from Throw Food For Animals (which is unchanged).
 - **Cast**: holds the cast button for a set time, the same cast every time. Cast power only changes distance (fisch.wiki).

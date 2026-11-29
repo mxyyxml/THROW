@@ -60,20 +60,17 @@ sealed class CountdownOverlay : Window
         };
     }
 
-    /// Counts down, then returns true (capture now). False if cancelled with Esc... or closed.
-    public static async Task<bool> Run(string title, string text, int seconds)
+    /// Waits (no time limit) for the user to hover the spot and press the capture key; the caller does the capture.
+    public static CountdownOverlay Waiting(string title, string text, string key, Action cancel)
     {
-        var o = new CountdownOverlay(title, "Move the mouse into the game now. " + text);
+        var o = new CountdownOverlay(title, text);
+        o._big.Text = $"Hover it, then press {key}";
+        o._big.FontSize = 20;
+        var btn = new Button { Content = "Cancel", Style = (Style)o.FindResource("Btn"), Margin = new Thickness(0, 10, 0, 0) };
+        btn.Click += (_, _) => cancel();
+        o._body.Children.Add(btn);
         o.Show();
-        for (int i = seconds; i > 0; i--)
-        {
-            if (!o.IsVisible) return false;
-            o._big.Text = $"Capturing in {i}…";
-            await Task.Delay(1000);
-        }
-        o.Close();
-        await Task.Delay(60);   // make sure the overlay is gone before reading the screen
-        return true;
+        return o;
     }
 
     public static CountdownOverlay Recording(string title, string text, Action stop)

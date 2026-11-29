@@ -224,7 +224,7 @@ public partial class MainWindow
     {
         foreach (var d in AppSettings.Defs.Where(d => !d.Hidden))
             if (SettingsStore.Validate(d, _appDraft.GetValueOrDefault(d.Key, "")) is { } err) { AppSettingsError.Text = $"{d.Label}: {err}"; return false; }
-        var keys = new[] { _appDraft["StartStopKey"], _appDraft["PauseKey"], _appDraft["EmergencyKey"] };
+        var keys = new[] { _appDraft["StartStopKey"], _appDraft["PauseKey"], _appDraft["EmergencyKey"], _appDraft["CaptureKey"] };
         if (keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() < keys.Length) { AppSettingsError.Text = "Each global hotkey needs a different key."; return false; }
         foreach (var d in AppSettings.Defs.Where(d => !d.Hidden)) _app.SetNoSave(d.Key, _appDraft[d.Key]);
         try { _app.Save(); }
