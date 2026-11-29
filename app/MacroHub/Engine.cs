@@ -11,14 +11,14 @@ public enum CalibrationKind { CaptureAtCursor, Toggle }
 
 /// A setup step. CaptureAtCursor: the user hovers something and it is captured (after a countdown, or on the
 /// hotkey). Toggle: press once to start (e.g. recording a route) and again to finish.
-public sealed record Calibration(string Id, string Label, string Instructions, string HotkeySetting, int ForMode,
+public sealed record Calibration(string Id, string Label, string Instructions, string HotkeySetting, int[] ForModes,
     CalibrationKind Kind, Action<Engine> Run, Func<SettingsStore, bool> IsDone, bool Optional = false, Func<bool>? IsActive = null);
 
 /// A row of buttons that picks one value of a setting (e.g. which spawn you're on).
-public sealed record Picker(string Label, string SettingKey, string[] Options, int ForMode, string Help = "");
+public sealed record Picker(string Label, string SettingKey, string[] Options, int[] ForModes, string Help = "");
 
 /// A real, tracked number shown on the dashboard.
-public sealed record Stat(string Label, string Value, string Hint = "");
+public sealed record Stat(string Label, string Value, string Hint = "", double? Progress = null);
 
 /// Named set of setting values the user can apply in Settings.
 public sealed record Preset(string Name, string Description, IReadOnlyDictionary<string, string> Values);

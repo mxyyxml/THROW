@@ -140,7 +140,7 @@ public partial class MainWindow
         var c = _engine.Cfg;
         PickerPanel.Children.Clear();
         _pickerButtons.Clear();
-        foreach (var p in m.Pickers.Where(p => p.ForMode < 0 || p.ForMode == _engine.Mode))
+        foreach (var p in m.Pickers.Where(p => p.ForModes.Length == 0 || p.ForModes.Contains(_engine.Mode)))
         {
             var label = new TextBlock { Text = p.Label, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6), ToolTip = p.Help };
             PickerPanel.Children.Add(label);
@@ -174,7 +174,7 @@ public partial class MainWindow
         var m = _engine.Macro!;
         var c = _engine.Cfg;
         CalibList.Children.Clear();
-        var relevant = m.Calibrations.Where(k => k.ForMode < 0 || k.ForMode == _engine.Mode).ToList();
+        var relevant = m.Calibrations.Where(k => k.ForModes.Length == 0 || k.ForModes.Contains(_engine.Mode)).ToList();
         int required = relevant.Count(k => !k.Optional), done = relevant.Count(k => !k.Optional && k.IsDone(c));
         SetupProgress.Value = required == 0 ? 1 : (double)done / required;
         SetupProgressText.Text = done == required ? "Ready to start." : $"{done} of {required} steps done.";
@@ -252,7 +252,7 @@ public partial class MainWindow
         CloseRecordingOverlay(save: false);
         var key = k.HotkeySetting != "" ? _engine.Cfg.Str(k.HotkeySetting) : "";
         _recordingOverlay = CountdownOverlay.Recording(k.Label,
-            $"Walk from your spawn to the throw line in Roblox, then click Stop{(key != "" ? $" or press {key}" : "")}.",
+            $"Walk the route in Roblox, then click Stop{(key != "" ? $" or press {key}" : "")}.",
             () => RunCalibration(k, fromHotkey: true));
     }
 
@@ -276,6 +276,8 @@ public partial class MainWindow
             var box = new StackPanel();
             box.Children.Add(new TextBlock { Text = st.Label.ToUpper(), Style = S("Caption") });
             box.Children.Add(new TextBlock { Text = st.Value, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+            if (st.Progress is { } progress)
+                box.Children.Add(new ProgressBar { Height = 4, Maximum = 1, Value = Math.Clamp(progress, 0, 1), Margin = new Thickness(0, 10, 0, 0) });
             StatsPanel.Children.Add(new Border { Style = S("CardBox"), Width = 168, Padding = new Thickness(16, 14, 16, 14), Margin = new Thickness(0, 0, 10, 10), Child = box, ToolTip = st.Hint == "" ? null : st.Hint });
         }
 

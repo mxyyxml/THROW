@@ -8,9 +8,14 @@ namespace MacroHub.Macros;
 ///        is recognised from a thumbnail taken when the route was recorded; the walk stops the moment the meter shows.
 /// Train: stand on the pull-up bar (reps are automatic) and click the purple x2 prompt whenever it shows.
 ///        Can run while you use the PC: it reads Roblox in the background and only switches to it to click.
+/// Progression: train for a set time → walk to the line → throw N times → (every N cycles) walk to the shop and buy
+///        calibrated upgrades in priority order → walk back to the bar → repeat. Every arrival is checked on screen;
+///        if one fails the macro pauses instead of walking blind. Routes are recorded per spawn.
 public sealed class ThrowFoodForAnimals : IGameMacro
 {
-    const int Spawns = 5;
+    const int Spawns = 5, Slots = 4;
+
+    enum Phase { Training, StoppingTraining, MovingToThrowLine, Throwing, MovingToShop, Upgrading, ReturningToTraining }
 
     public string Id => "ThrowFoodForAnimals";
     public string Name => "Throw Food For Animals";
@@ -18,16 +23,19 @@ public sealed class ThrowFoodForAnimals : IGameMacro
     public string Category => "Simulator";
     public string Glyph => "";   // game controller
     public string Description => "PERFECT throws with automatic walk-back from any of the 5 spawns, or AFK training that clicks every x2 bonus.";
-    public string[] Modes { get; } = { "Throw", "Train" };
+    public string[] Modes { get; } = { "Throw", "Train", "Progression" };
     public string[] ModeHelp { get; } =
     {
         "Calibrate the meter, record the walk-back route for your spawn, stand on the throw line and start.",
         "Stand on the pull-up bar, calibrate the purple x2 prompt, then start. You can keep using your PC.",
+        "Do the setup steps for your spawn, stand at the pull-up bar and start. It trains, throws, upgrades and repeats.",
     };
 
-    public IReadOnlyList<SettingDef> Settings { get; } = new SettingDef[]
+    public IReadOnlyList<SettingDef> Settings { get; } = BuildSettings();
+
+    static SettingDef[] BuildSettings() => new SettingDef[]
     {
-        new("Mode", "State", "Mode", "0", Hidden: true, Max: 1),
+        new("Mode", "State", "Mode", "0", Hidden: true, Max: 2),
         new("Spawn", "State", "Spawn", "0", Hidden: true, Max: Spawns - 1),
 
         new("ThrowKey", "Controls", "Throw / click button", "LButton", SettingKind.Key,
@@ -77,6 +85,27 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         new("BonusMinPixels", "Training", "Smallest prompt size", "40", Min: 1, Max: 5000, Unit: "px",
             Help: "Ignores specks of the same colour elsewhere on screen.", Advanced: true),
 
+        new("TrainMinutes", "Progression", "Training time per cycle", "5", Min: 1, Max: 240, Unit: "min"),
+        new("ThrowsPerCycle", "Progression", "Throws per cycle", "20", Min: 1, Max: 500),
+        new("ThrowPhaseMinutes", "Progression", "Max throwing time per cycle", "10", Min: 1, Max: 120, Unit: "min",
+            Help: "Throwing ends at whichever comes first: the throw count or this time."),
+        new("RetryDelayMs", "Progression", "Wait after a failed throw", "1500", Min: 0, Max: 30000, Unit: "ms"),
+        new("FailureAction", "Progression", "When throws keep failing", "Pause", SettingKind.Choice,
+            "Pause = stop and notify you (safe: you may not be on the line). Continue = go on to upgrades and training.", "Pause|Continue"),
+        new("PhasePauseMs", "Progression", "Pause between phases", "1000", Min: 0, Max: 30000, Unit: "ms"),
+        new("AutoUpgrade", "Progression", "Buy upgrades automatically", "1", SettingKind.Bool),
+        new("UpgradeEveryCycles", "Progression", "Visit the shop every", "1", Min: 1, Max: 50, Unit: "cycles"),
+        new("UpgradeOrder", "Progression", "Upgrade priority", "1,2,3,4", SettingKind.Text,
+            "Buy-button slots to try, most important first, e.g. 2,1. Leave a slot out to never buy it."),
+        new("MaxPurchasesPerVisit", "Progression", "Max purchases per shop visit", "3", Min: 1, Max: 20),
+        new("EquipAfterBuy", "Progression", "Click again after buying (Equip)", "1", SettingKind.Bool,
+            "The game needs EQUIP after buying food. Turn off if your slot's button doesn't become Equip."),
+        new("StartTrainingKey", "Progression", "Start-training key", "E", SettingKind.Key,
+            "Pressed at the pull-up bar if training isn't running yet. Empty = don't press anything.", Advanced: true),
+        new("ShopKey", "Progression", "Open-shop key", "E", SettingKind.Key, "Pressed at the shop to open it.", Advanced: true),
+        new("ArrivalTimeoutMs", "Progression", "Max wait for a screen to appear", "5000", Min: 1000, Max: 30000, Unit: "ms",
+            Help: "How long to wait for training, the meter or the shop to show before pausing.", Advanced: true),
+
         new("PixelX", "Calibration", "Meter X", "", SettingKind.Text, Hidden: true),
         new("PixelY", "Calibration", "Meter Y", "", SettingKind.Text, Hidden: true),
         new("PixelColor", "Calibration", "Meter colour", "", SettingKind.Color, Hidden: true),
@@ -94,13 +123,22 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         new("Print2", "Calibration", "", "", SettingKind.Text, Hidden: true),
         new("Print3", "Calibration", "", "", SettingKind.Text, Hidden: true),
         new("Print4", "Calibration", "", "", SettingKind.Text, Hidden: true),
-    };
+    }
+    // screen points (X, Y, colour) for training/shop checks and buy buttons, and the 3 progression routes per spawn
+    .Concat(new[] { "Stop", "Shop", "Close" }.Concat(Enumerable.Range(1, Slots).Select(i => "Slot" + i))
+        .SelectMany(p => new[] { new SettingDef(p + "X", "Calibration", "", "", SettingKind.Text, Hidden: true),
+                                 new SettingDef(p + "Y", "Calibration", "", "", SettingKind.Text, Hidden: true),
+                                 new SettingDef(p + "Color", "Calibration", "", "", SettingKind.Color, Hidden: true) }))
+    .Concat(RouteNames.SelectMany(r => Enumerable.Range(0, Spawns).Select(i => new SettingDef(r + i, "Calibration", "", "", SettingKind.Text, Hidden: true))))
+    .ToArray();
+
+    static readonly string[] RouteNames = { "BarToLine", "LineToShop", "ShopToBar" };
 
     public IReadOnlyList<Calibration> Calibrations { get; }
 
     public IReadOnlyList<Picker> Pickers { get; } = new Picker[]
     {
-        new("Spawn", "Spawn", new[] { "1", "2", "3", "4", "5" }, 0,
+        new("Spawn", "Spawn", new[] { "1", "2", "3", "4", "5" }, new[] { 0, 2 },
             "Each server puts you at one of 5 plots. Record a route once per plot; with auto-detect on, the right one is picked for you."),
     };
 
@@ -120,32 +158,100 @@ public sealed class ThrowFoodForAnimals : IGameMacro
     DateTime? _lastBonus, _cycleStart;
     readonly List<double> _gaps = new(), _cycles = new();
 
+    string? _recordingRoute;   // setting prefix of the route being recorded ("Route", "BarToLine", ...)
+
     public ThrowFoodForAnimals()
     {
-        Calibrations = new Calibration[]
+        int[] throwModes = { 0, 2 }, progression = { 2 };
+        var list = new List<Calibration>
         {
             new("meter", "Meter green zone",
                 "Stand on the throw line so the meter shows. Hover the middle of the green zone where the moving cursor ISN'T, then capture.",
-                "CalibrateMeterKey", 0, CalibrationKind.CaptureAtCursor, CalibrateMeter, c => c.Str("PixelColor") != ""),
+                "CalibrateMeterKey", throwModes, CalibrationKind.CaptureAtCursor, CalibrateMeter, c => c.Str("PixelColor") != ""),
             new("frame", "Meter frame (optional)",
                 "Hover a part of the meter that never changes colour (its outline or background), then capture. Makes throw detection stricter.",
-                "", 0, CalibrationKind.CaptureAtCursor, CalibrateFrame, c => c.Str("FrameColor") != "", Optional: true),
-            new("route", "Walk-back route",
+                "", throwModes, CalibrationKind.CaptureAtCursor, CalibrateFrame, c => c.Str("FrameColor") != "", Optional: true),
+            Route("route", "Route", "Walk-back route (this spawn)",
                 "Stand where you spawn after a throw. Start recording, click into Roblox, walk to the throw line, then stop recording.",
-                "RecordRouteKey", 0, CalibrationKind.Toggle, ToggleRecording,
-                c => c.Str(RouteKey(c)) != "" || c.Str("ReturnPath") != "", IsActive: () => _recorder.Recording),
+                throwModes, "RecordRouteKey", fingerprint: true, extraDone: c => c.Str("ReturnPath") != ""),
             new("bonus", "Purple x2 prompt",
                 "Stand on the pull-up bar. When the purple x2 prompt shows, hover its purple area, then capture.",
-                "CalibrateBonusKey", 1, CalibrationKind.CaptureAtCursor, CalibrateBonus, c => c.Str("BonusColor") != ""),
+                "CalibrateBonusKey", new[] { 1, 2 }, CalibrationKind.CaptureAtCursor, CalibrateBonus, c => c.Str("BonusColor") != ""),
+            Point("stop", "Stop", "Training STOP button",
+                "While training on the pull-up bar, hover the STOP button, then capture. Used to see that training runs and to stop it.", progression),
+            Route("bartoline", "BarToLine", "Route: bar → throw line (this spawn)",
+                "Stand at your pull-up bar. Start recording, walk to the throw line, then stop.", progression),
+            Route("linetoshop", "LineToShop", "Route: throw line → shop (this spawn)",
+                "Stand on the throw line. Start recording, walk to the Food Shop (where its prompt appears), then stop.", progression),
+            Route("shoptobar", "ShopToBar", "Route: shop → bar (this spawn)",
+                "Stand at the Food Shop. Start recording, walk back to your pull-up bar, then stop.", progression),
+            Point("shop", "Shop", "Shop window",
+                "Open the shop and hover a part of its window that's always there (e.g. its title bar), then capture.", progression),
+            Point("close", "Close", "Shop close button",
+                "With the shop open, hover its close (X) button, then capture.", progression),
         };
+        for (int i = 1; i <= Slots; i++)
+            list.Add(Point("slot" + i, "Slot" + i, $"Upgrade buy button {i} (optional)",
+                $"Open the shop and hover the buy button you want as upgrade {i} while it shows as buyable, then capture. Priority is set in Settings → Upgrade priority.",
+                progression, optional: true));
+        Calibrations = list;
     }
 
-    static string RouteKey(SettingsStore c) => "Route" + Math.Clamp(c.Int("Spawn"), 0, Spawns - 1);
+    Calibration Point(string id, string prefix, string label, string help, int[] modes, bool optional = false) =>
+        new(id, label, help, "", modes, CalibrationKind.CaptureAtCursor, e => CapturePoint(e, prefix, label), c => c.Str(prefix + "Color") != "", optional);
+
+    Calibration Route(string id, string prefix, string label, string help, int[] modes, string hotkey = "", bool fingerprint = false, Func<SettingsStore, bool>? extraDone = null) =>
+        new(id, label, help, hotkey, modes, CalibrationKind.Toggle, e => ToggleRecording(e, prefix, fingerprint),
+            c => c.Str(prefix + SpawnIndex(c)) != "" || extraDone?.Invoke(c) == true, IsActive: () => _recordingRoute == prefix);
+
+    static int SpawnIndex(SettingsStore c) => Math.Clamp(c.Int("Spawn"), 0, Spawns - 1);
+    static string RouteKey(SettingsStore c) => "Route" + SpawnIndex(c);
+
+    static void CapturePoint(Engine e, string prefix, string label)
+    {
+        Native.GetCursorPos(out var p);
+        var color = Screen.Pixel(p.X, p.Y);
+        e.Cfg.SetNoSave(prefix + "X", p.X.ToString());
+        e.Cfg.SetNoSave(prefix + "Y", p.Y.ToString());
+        e.Cfg.Set(prefix + "Color", Screen.ToHex(color));
+        e.Log(LogLevel.Success, $"{label} saved ({p.X},{p.Y} {Screen.ToHex(color)}).");
+    }
+
+    /// Slot numbers from "2,1,4" (valid, distinct, in order).
+    public static List<int> ParseOrder(string s)
+    {
+        var order = new List<int>();
+        foreach (var part in s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!int.TryParse(part, out var n) || n < 1 || n > Slots) throw new FormatException($"'{part}' isn't a slot number 1-{Slots}.");
+            if (!order.Contains(n)) order.Add(n);
+        }
+        return order;
+    }
 
     public string? CanStart(Engine e, int mode)
     {
         var c = e.Cfg;
         if (_recorder.Recording) return "Finish recording the route first.";
+        if (mode == 2)
+        {
+            if (c.Str("PixelColor") == "") return "Calibrate the meter green zone first (Dashboard → Setup).";
+            if (c.Str("StopColor") == "") return "Calibrate the training STOP button first (Dashboard → Setup).";
+            int s = SpawnIndex(c);
+            foreach (var r in new[] { "Route", "BarToLine", "LineToShop", "ShopToBar" })
+            {
+                if (c.Str(r + s) == "") return $"Record every route for spawn {s + 1} first (Dashboard → Setup).";
+                try { RouteRecorder.Parse(c.Str(r + s)); }
+                catch (Exception ex) { return $"Spawn {s + 1}: {ex.Message}"; }
+            }
+            if (c.Bool("AutoUpgrade"))
+            {
+                if (c.Str("ShopColor") == "" || c.Str("CloseColor") == "") return "Calibrate the shop window and its close button, or turn off automatic upgrades.";
+                try { if (!ParseOrder(c.Str("UpgradeOrder")).Any(n => c.Str($"Slot{n}Color") != "")) return "Calibrate at least one upgrade buy button that's in the upgrade priority."; }
+                catch (FormatException ex) { return "Upgrade priority: " + ex.Message; }
+            }
+            return null;
+        }
         if (mode == 0)
         {
             if (c.Str("MeterMode") == "pixel" && c.Str("PixelColor") == "")
@@ -170,6 +276,8 @@ public sealed class ThrowFoodForAnimals : IGameMacro
             _lastSpawn = -1; _lastMatch = 0;
             _lastBonus = null; _cycleStart = null;
             _gaps.Clear(); _cycles.Clear();
+            _phase = Phase.Training; _cycle = 1; _cycleOk = _totalFailed = _purchases = 0; _trainedSecs = 0; _shopDone = false;
+            _phaseStart = _trainStart = DateTime.Now; _lastUpgrade = "—";
         }
     }
 
@@ -177,7 +285,8 @@ public sealed class ThrowFoodForAnimals : IGameMacro
     {
         e.AllowBackground = mode == 1 && e.Cfg.Bool("BackgroundMode");
         if (mode == 0) ThrowStep(e);
-        else TrainStep(e);
+        else if (mode == 1) TrainStep(e);
+        else ProgressionStep(e);
     }
 
     // ------------------------------------------------------------ dashboard
@@ -199,6 +308,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
                     new("Spawn", _lastSpawn < 0 ? "—" : $"{_lastSpawn + 1}" + (_lastMatch > 0 ? $" ({_lastMatch}% match)" : ""), "Spawn used for the last walk-back"),
                 };
             }
+            if (mode == 2) return ProgressionStats();
             return new Stat[]
             {
                 new("x2 bonuses", _bonuses.ToString(), "Prompts clicked"),
@@ -212,7 +322,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
     public (string Label, double[] Values) Series(int mode)
     {
         lock (_statLock)
-            return mode == 0 ? ("Seconds per throw (recent)", _cycles.ToArray()) : ("Seconds between x2 prompts (recent)", _gaps.ToArray());
+            return mode == 1 ? ("Seconds between x2 prompts (recent)", _gaps.ToArray()) : ("Seconds per throw (recent)", _cycles.ToArray());
     }
 
     public IReadOnlyList<Stat> Summary(SettingsStore c, int mode)
@@ -229,6 +339,17 @@ public sealed class ThrowFoodForAnimals : IGameMacro
                 new("Meter detection", c.Str("MeterMode") == "pixel" ? (c.Str("FrameColor") != "" ? "Pixel + frame check" : "Pixel") : "Timed"),
             };
         }
+        if (mode == 2)
+        {
+            int s = SpawnIndex(c);
+            return new Stat[]
+            {
+                new("Cycle", $"Train {c.Int("TrainMinutes")} min → {c.Int("ThrowsPerCycle")} throws (max {c.Int("ThrowPhaseMinutes")} min)"),
+                new("Spawn", $"{s + 1} — routes {new[] { "Route", "BarToLine", "LineToShop", "ShopToBar" }.Count(r => c.Str(r + s) != "")} of 4"),
+                new("Upgrades", c.Bool("AutoUpgrade") ? $"every {c.Int("UpgradeEveryCycles")} cycle(s), order {c.Str("UpgradeOrder")}" : "Off"),
+                new("If throws keep failing", c.Str("FailureAction")),
+            };
+        }
         return new Stat[]
         {
             new("Background", c.Bool("BackgroundMode") ? "On — keep using your PC" : "Off — Roblox must stay in front"),
@@ -239,25 +360,8 @@ public sealed class ThrowFoodForAnimals : IGameMacro
 
     // ------------------------------------------------------------ calibration (UI thread)
 
-    static void CalibrateMeter(Engine e)
-    {
-        Native.GetCursorPos(out var p);
-        var color = Screen.Pixel(p.X, p.Y);
-        e.Cfg.SetNoSave("PixelX", p.X.ToString());
-        e.Cfg.SetNoSave("PixelY", p.Y.ToString());
-        e.Cfg.Set("PixelColor", Screen.ToHex(color));
-        e.Log(LogLevel.Success, $"Meter green zone saved ({p.X},{p.Y} {Screen.ToHex(color)}).");
-    }
-
-    static void CalibrateFrame(Engine e)
-    {
-        Native.GetCursorPos(out var p);
-        var color = Screen.Pixel(p.X, p.Y);
-        e.Cfg.SetNoSave("FrameX", p.X.ToString());
-        e.Cfg.SetNoSave("FrameY", p.Y.ToString());
-        e.Cfg.Set("FrameColor", Screen.ToHex(color));
-        e.Log(LogLevel.Success, $"Meter frame saved ({p.X},{p.Y} {Screen.ToHex(color)}).");
-    }
+    static void CalibrateMeter(Engine e) => CapturePoint(e, "Pixel", "Meter green zone");
+    static void CalibrateFrame(Engine e) => CapturePoint(e, "Frame", "Meter frame");
 
     static void CalibrateBonus(Engine e)
     {
@@ -267,23 +371,32 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         e.Log(LogLevel.Success, $"x2 prompt colour saved ({Screen.ToHex(color)}).");
     }
 
-    void ToggleRecording(Engine e)
+    /// Starts or stops recording route `prefix` for the current spawn. Only the walk-back route takes a
+    /// fingerprint, because that's where you stand right after spawning.
+    void ToggleRecording(Engine e, string prefix, bool fingerprint)
     {
         var c = e.Cfg;
-        int spawn = c.Int("Spawn");
+        int spawn = SpawnIndex(c);
         if (!_recorder.Recording)
         {
-            var print = Fingerprint.CaptureRoblox(e);   // what spawn N looks like, for auto-detect
-            c.SetNoSave("Print" + spawn, Fingerprint.Encode(print));
+            var note = "";
+            if (fingerprint)
+            {
+                var print = Fingerprint.CaptureRoblox(e);   // what spawn N looks like, for auto-detect
+                c.SetNoSave("Print" + spawn, Fingerprint.Encode(print));
+                if (print.Length == 0) note = " (Roblox wasn't visible, so this spawn can't be auto-detected.)";
+            }
             _recorder.Start();
-            e.Log(LogLevel.Info, $"Recording the route for spawn {spawn + 1}. Click into Roblox, walk to the throw line, then stop recording."
-                + (print.Length == 0 ? " (Roblox wasn't visible, so this spawn can't be auto-detected.)" : ""));
+            _recordingRoute = prefix;
+            e.Log(LogLevel.Info, $"Recording {prefix} for spawn {spawn + 1}. Click into Roblox, walk the route, then stop recording.{note}");
             return;
         }
         var route = _recorder.Stop();
+        var key = (_recordingRoute ?? prefix) + spawn;
+        _recordingRoute = null;
         if (route.Count == 0) { e.Log(LogLevel.Warning, "Nothing recorded: no movement keys were pressed. Try again."); return; }
-        c.Set("Route" + spawn, RouteRecorder.Serialize(route));
-        e.Log(LogLevel.Success, $"Route for spawn {spawn + 1} saved ({RouteRecorder.Describe(route)}).");
+        c.Set(key, RouteRecorder.Serialize(route));
+        e.Log(LogLevel.Success, $"{key[..^1]} for spawn {spawn + 1} saved ({RouteRecorder.Describe(route)}).");
     }
 
     // ------------------------------------------------------------ throw mode
@@ -370,8 +483,13 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         var route = RouteRecorder.Parse(c.Str("Route" + spawn));
         lock (_statLock) { _walks++; _lastSpawn = spawn; }
         if (route.Count == 0) { e.RunPath(c.Str("ReturnPath")); return; }
-
         bool pixel = c.Str("MeterMode") == "pixel";
+        ReplayRoute(e, route, pixel ? () => MeterVisible(e) : null);
+    }
+
+    /// Plays recorded key presses with their timing; stops early as soon as `arrived` is true.
+    static void ReplayRoute(Engine e, List<RouteEvent> route, Func<bool>? arrived)
+    {
         var held = new HashSet<string>();
         var sw = Stopwatch.StartNew();
         long pausedMs = 0;
@@ -384,7 +502,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
                     long before = sw.ElapsedMilliseconds;
                     e.CheckState();   // blocks while paused / unfocused: don't count that time
                     pausedMs += Math.Max(0, sw.ElapsedMilliseconds - before - 5);
-                    if (pixel && MeterVisible(e)) return;
+                    if (arrived?.Invoke() == true) return;
                     Thread.Sleep(2);
                 }
                 if (ev.Down) { e.HoldDown(ev.Key); held.Add(ev.Key); }
@@ -565,5 +683,284 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         }
         if (e.AllowBackground && !Native.ForegroundIs(e.Hub.Str("RobloxProcess"))) e.FocusBorrow(hwnd, Do);
         else Do();
+    }
+
+    // ------------------------------------------------------------ progression mode
+    // One phase runs per Step(), so stop/pause act within ~10 ms and the dashboard updates between phases.
+    // A phase returns the next phase, or its own phase after AutoPause, so resuming retries it. Every phase
+    // first checks whether it's already done, so after "walk there yourself and resume" nothing is replayed blindly.
+
+    Phase _phase;
+    int _cycle = 1, _cycleOk, _totalFailed, _purchases;
+    DateTime _phaseStart = DateTime.Now, _trainStart = DateTime.Now;
+    double _trainedSecs;
+    string _lastUpgrade = "—";
+    bool _shopDone;
+    (int TrainSecs, int ThrowTarget, int ThrowMaxSecs, int Every, bool Upgrades) _plan = (300, 20, 600, 1, true);
+
+    static string Describe(Phase p) => p switch
+    {
+        Phase.Training => "Training",
+        Phase.StoppingTraining => "Stopping training",
+        Phase.MovingToThrowLine => "Walking to the throw line",
+        Phase.Throwing => "Throwing",
+        Phase.MovingToShop => "Walking to the shop",
+        Phase.Upgrading => "Buying upgrades",
+        _ => "Walking back to the bar",
+    };
+
+    bool UpgradeThisCycle => _plan.Upgrades && _cycle % _plan.Every == 0;
+
+    void ProgressionStep(Engine e)
+    {
+        var c = e.Cfg;
+        _plan = (c.Int("TrainMinutes") * 60, c.Int("ThrowsPerCycle"), c.Int("ThrowPhaseMinutes") * 60, c.Int("UpgradeEveryCycles"), c.Bool("AutoUpgrade"));
+        var prev = _phase;
+        var next = prev switch
+        {
+            Phase.Training => Train(e),
+            Phase.StoppingTraining => StopTraining(e),
+            Phase.MovingToThrowLine => GoToLine(e),
+            Phase.Throwing => ThrowOnce(e),
+            Phase.MovingToShop => GoToShop(e),
+            Phase.Upgrading => BuyUpgrades(e),
+            _ => ReturnToBar(e),
+        };
+        if (next == prev) return;
+        lock (_statLock)
+        {
+            if (prev == Phase.Training) _trainedSecs += (DateTime.Now - _trainStart).TotalSeconds;
+            if (next == Phase.Training)
+            {
+                _cycle++;
+                _cycleOk = 0;
+                _trainStart = DateTime.Now;
+            }
+            if (next == Phase.Upgrading) _shopDone = false;
+            _phase = next;
+            _phaseStart = DateTime.Now;
+        }
+        e.Log(LogLevel.Info, $"Cycle {_cycle}: {Describe(next)}.");
+        e.Wait(c.Int("PhasePauseMs"));
+    }
+
+    Phase Pause(Engine e, string msg)
+    {
+        e.AutoPause(msg);
+        return _phase;
+    }
+
+    // ---- screen checks (a calibrated point showing its calibrated colour)
+
+    static bool PointVisible(Engine e, string p)
+    {
+        var c = e.Cfg;
+        if (c.Str(p + "Color") == "") return false;
+        return Screen.Match(Screen.Pixel(int.Parse(c.Str(p + "X")), int.Parse(c.Str(p + "Y"))), Screen.ParseColor(c.Str(p + "Color")), c.Int("ColorVariation"));
+    }
+
+    static bool WaitFor(Engine e, Func<bool> condition, int timeout)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < timeout)
+        {
+            e.CheckState();
+            if (condition()) return true;
+            Thread.Sleep(50);
+        }
+        return condition();
+    }
+
+    static void ClickPoint(Engine e, string p)
+    {
+        Input.MoveTo(int.Parse(e.Cfg.Str(p + "X")), int.Parse(e.Cfg.Str(p + "Y")));
+        e.Wait(60);
+        e.Tap(e.Cfg.Str("ThrowKey"));
+    }
+
+    static List<RouteEvent> RouteFor(Engine e, string name) => RouteRecorder.Parse(e.Cfg.Str(name + SpawnIndex(e.Cfg)));
+
+    // ---- phases
+
+    /// At the bar: make sure training runs, then train for the set time (clicking x2 prompts if calibrated).
+    Phase Train(Engine e)
+    {
+        var c = e.Cfg;
+        if (!EnsureTraining(e))
+            return Pause(e, $"Training didn't start, so you're probably not at the pull-up bar (spawn {SpawnIndex(c) + 1}). Walk there and resume.");
+        var lastCheck = DateTime.Now;
+        while ((DateTime.Now - _trainStart).TotalSeconds < _plan.TrainSecs)
+        {
+            if (c.Str("BonusColor") != "") TrainStep(e);   // looks for and clicks the x2 prompt, waits the poll interval
+            else e.Wait(c.Int("TrainPollMs"));
+            if ((DateTime.Now - lastCheck).TotalSeconds >= 10)
+            {
+                lastCheck = DateTime.Now;
+                if (!EnsureTraining(e)) return Pause(e, "Training stopped unexpectedly and couldn't be restarted. Check the game and resume.");
+            }
+        }
+        return Phase.StoppingTraining;
+    }
+
+    bool EnsureTraining(Engine e)
+    {
+        var c = e.Cfg;
+        if (PointVisible(e, "Stop")) return true;
+        if (c.Str("StartTrainingKey") == "") return WaitFor(e, () => PointVisible(e, "Stop"), c.Int("ArrivalTimeoutMs"));
+        for (int i = 0; i < 2; i++)
+        {
+            e.Tap(c.Str("StartTrainingKey"));
+            if (WaitFor(e, () => PointVisible(e, "Stop"), c.Int("ArrivalTimeoutMs"))) return true;
+        }
+        return false;
+    }
+
+    Phase StopTraining(Engine e)
+    {
+        for (int i = 0; i < 2 && PointVisible(e, "Stop"); i++)
+        {
+            ClickPoint(e, "Stop");
+            if (WaitFor(e, () => !PointVisible(e, "Stop"), 3000)) break;
+        }
+        return PointVisible(e, "Stop") ? Pause(e, "Couldn't stop training (the STOP button didn't react). Stop it yourself and resume.") : Phase.MovingToThrowLine;
+    }
+
+    Phase GoToLine(Engine e)
+    {
+        if (!MeterVisible(e)) ReplayRoute(e, RouteFor(e, "BarToLine"), () => MeterVisible(e));
+        if (!WaitForMeter(e))
+            return Pause(e, $"Didn't reach the throw line from the bar (spawn {SpawnIndex(e.Cfg) + 1}). Walk onto the line yourself and resume.");
+        return Phase.Throwing;
+    }
+
+    /// One throw per call. Ends on the throw target or the time limit; repeated failures pause or move on (setting).
+    Phase ThrowOnce(Engine e)
+    {
+        var c = e.Cfg;
+        if (_cycleOk >= _plan.ThrowTarget || (DateTime.Now - _phaseStart).TotalSeconds >= _plan.ThrowMaxSecs)
+            return Phase.MovingToShop;
+        bool ok = Throw(e);
+        lock (_statLock)
+        {
+            if (ok) { _cycleOk++; _throws++; _fails = 0; }
+            else { _totalFailed++; _misses++; _fails++; }
+        }
+        if (ok)
+        {
+            e.Log(LogLevel.Info, $"Throw {_cycleOk}/{_plan.ThrowTarget} done.");
+            WalkBack(e);
+            return Phase.Throwing;
+        }
+        e.Log(LogLevel.Warning, $"Throw failed ({_fails}/{c.Int("MaxFailures")} in a row).");
+        e.Wait(c.Int("RetryDelayMs"));
+        if (_fails == 2) WalkBack(e);   // maybe knocked off the line: walk back once before giving up
+        if (_fails < c.Int("MaxFailures")) return Phase.Throwing;
+        _fails = 0;
+        if (c.Str("FailureAction") == "Continue")
+        {
+            e.Log(LogLevel.Warning, "Too many failed throws; moving on with the cycle.");
+            return Phase.MovingToShop;
+        }
+        return Pause(e, "Paused after too many failed throws. Check that you're on the throw line and the meter calibration, then resume.");
+    }
+
+    /// The shop is on the way from the line back to the bar, so this walk happens every cycle;
+    /// the shop is only opened on upgrade cycles.
+    Phase GoToShop(Engine e)
+    {
+        var c = e.Cfg;
+        if (UpgradeThisCycle && PointVisible(e, "Shop")) return Phase.Upgrading;
+        ReplayRoute(e, RouteFor(e, "LineToShop"), null);
+        if (!UpgradeThisCycle) return Phase.ReturningToTraining;
+        for (int i = 0; i < 2; i++)
+        {
+            e.Tap(c.Str("ShopKey"));
+            if (WaitFor(e, () => PointVisible(e, "Shop"), c.Int("ArrivalTimeoutMs"))) return Phase.Upgrading;
+        }
+        return Pause(e, $"The shop didn't open, so you're probably not at it (spawn {SpawnIndex(c) + 1}). Open the shop yourself and resume.");
+    }
+
+    /// Tries each slot in priority order once per visit: skipped if its button isn't in its "buyable" colour,
+    /// counted only if the button changes after the click. Never retries a slot within the same visit.
+    Phase BuyUpgrades(Engine e)
+    {
+        var c = e.Cfg;
+        if (!_shopDone)
+        {
+            int bought = 0;
+            foreach (int n in ParseOrder(c.Str("UpgradeOrder")))
+            {
+                if (bought >= c.Int("MaxPurchasesPerVisit")) break;
+                var slot = "Slot" + n;
+                if (c.Str(slot + "Color") == "") continue;
+                if (!PointVisible(e, slot)) { e.Log(LogLevel.Info, $"Upgrade {n}: not buyable right now, skipped."); continue; }
+                ClickPoint(e, slot);
+                if (!WaitFor(e, () => !PointVisible(e, slot), 1500))
+                {
+                    e.Log(LogLevel.Warning, $"Upgrade {n}: the button didn't change after clicking, so it's not counted. Skipped for this visit.");
+                    continue;
+                }
+                bought++;
+                lock (_statLock) { _purchases++; _lastUpgrade = $"Upgrade {n} ({DateTime.Now:HH:mm})"; }
+                e.Log(LogLevel.Success, $"Bought upgrade {n}.");
+                if (c.Bool("EquipAfterBuy")) { e.Wait(500); ClickPoint(e, slot); }
+                e.Wait(400);
+            }
+            _shopDone = true;
+            if (bought == 0) e.Log(LogLevel.Info, "No upgrades bought this visit.");
+        }
+        for (int i = 0; i < 2 && PointVisible(e, "Shop"); i++)
+        {
+            ClickPoint(e, "Close");
+            WaitFor(e, () => !PointVisible(e, "Shop"), 3000);
+        }
+        return PointVisible(e, "Shop") ? Pause(e, "Couldn't close the shop. Close it yourself and resume.") : Phase.ReturningToTraining;
+    }
+
+    /// Walks back to the bar; Train() then confirms arrival by starting training.
+    Phase ReturnToBar(Engine e)
+    {
+        if (!PointVisible(e, "Stop")) ReplayRoute(e, RouteFor(e, "ShopToBar"), null);
+        return Phase.Training;
+    }
+
+    IReadOnlyList<Stat> ProgressionStats()   // called under _statLock
+    {
+        var now = DateTime.Now;
+        double trained = (now - _trainStart).TotalSeconds;
+        bool training = _phase == Phase.Training;
+        double avgThrow = _cycles.Count > 0 ? _cycles.Average() : 20;
+        int throwsLeft = Math.Max(0, _plan.ThrowTarget - _cycleOk);
+        string eta;
+        if (!_plan.Upgrades) eta = "Off";
+        else if (_phase is Phase.MovingToShop or Phase.Upgrading) eta = "Now";
+        else
+        {
+            // rest of this cycle, plus whole cycles until the next upgrade cycle
+            double secs = (training ? Math.Max(0, _plan.TrainSecs - trained) : 0) + throwsLeft * avgThrow;
+            int skip = (_plan.Every - _cycle % _plan.Every) % _plan.Every;
+            secs += skip * (_plan.TrainSecs + _plan.ThrowTarget * avgThrow);
+            eta = "≈ " + Clock(secs);
+        }
+        return new Stat[]
+        {
+            new("Phase", Describe(_phase), "What the macro is doing now"),
+            new("Training left", training ? Clock(Math.Max(0, _plan.TrainSecs - trained)) : "—", "Time left in this training phase",
+                training ? trained / _plan.TrainSecs : null),
+            new("Throwing", $"{_cycleOk} / {_plan.ThrowTarget}", "Successful throws this cycle", (double)_cycleOk / _plan.ThrowTarget),
+            new("Successful throws", _throws.ToString(), "All cycles"),
+            new("Failed throws", _totalFailed.ToString(), "All cycles"),
+            new("Cycle", _cycle.ToString()),
+            new("Upgrades bought", _purchases.ToString(), "Purchases confirmed by the button changing"),
+            new("Last upgrade", _lastUpgrade),
+            new("Next shop visit", eta, "Estimate from the training time and your measured time per throw"),
+            new("Time trained", Clock(_trainedSecs + (training ? trained : 0)), "All cycles"),
+        };
+    }
+
+    static string Clock(double secs)
+    {
+        var t = TimeSpan.FromSeconds(secs);
+        return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
     }
 }

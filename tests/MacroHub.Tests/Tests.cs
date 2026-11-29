@@ -295,6 +295,31 @@ public class CatalogTests
     }
 
     [Fact]
+    public void Upgrade_priority_parses_in_order_without_duplicates()
+    {
+        Assert.Equal(new[] { 2, 1, 4 }, Macros.ThrowFoodForAnimals.ParseOrder(" 2, 1,2 ,4"));
+        Assert.Empty(Macros.ThrowFoodForAnimals.ParseOrder(""));
+        Assert.Throws<FormatException>(() => Macros.ThrowFoodForAnimals.ParseOrder("1,9"));
+        Assert.Throws<FormatException>(() => Macros.ThrowFoodForAnimals.ParseOrder("a"));
+    }
+
+    [Fact]
+    public void Progression_needs_every_route_for_the_spawn_and_the_shop_setup()
+    {
+        var macro = new Macros.ThrowFoodForAnimals();
+        var e = EngineTests.NewEngine(macro, Path.Combine(Path.GetTempPath(), "mh-" + Guid.NewGuid().ToString("N")));
+        var c = e.Cfg;
+        foreach (var p in new[] { "Pixel", "Stop" }) { c.Set(p + "X", "1"); c.Set(p + "Y", "1"); c.Set(p + "Color", "#20C040"); }
+        Assert.Contains("route", macro.CanStart(e, 2));                        // no routes yet
+        foreach (var r in new[] { "Route", "BarToLine", "LineToShop", "ShopToBar" }) c.Set(r + "0", "W+0;W-500");
+        Assert.Contains("shop", macro.CanStart(e, 2));                         // upgrades on, shop not calibrated
+        c.Set("AutoUpgrade", "0");
+        Assert.Null(macro.CanStart(e, 2));
+        c.Set("Spawn", "3");
+        Assert.Contains("spawn 4", macro.CanStart(e, 2));                      // routes are per spawn
+    }
+
+    [Fact]
     public void Throw_macro_requires_calibration_before_start()
     {
         var macro = new Macros.ThrowFoodForAnimals();

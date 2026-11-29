@@ -62,6 +62,22 @@ Turn off *Recognise my spawn automatically* in Settings to always use the spawn 
 1. Stand on the pull-up bar. When the purple x2 prompt appears, click **Calibrate** under *Purple x2 prompt* and hover its purple area. Or hover it and press **F10**.
 2. Press **F6**. MacroHub looks for the prompt every 150 ms, moves the mouse to its centre and clicks. If the prompt is still there, it clicks again and counts a miss. The dashboard charts the measured time between prompts.
 
+### Progression mode
+Repeats a full loop: **train → walk to the line → throw → walk to the shop → buy upgrades → walk back to the bar**.
+
+Setup (Dashboard → Setup, for each spawn you get):
+1. Calibrate the **meter green zone**, the **training STOP button** and (optional) the **purple x2 prompt**.
+2. Record the four routes for the spawn: walk-back (spawn → line), bar → line, line → shop, shop → bar.
+3. For upgrades: calibrate the **shop window**, its **close button**, and up to 4 **buy buttons**. Capture each one while it shows as buyable. In Macro settings → Progression, set **Upgrade priority** (e.g. `2,1,4`).
+
+Then stand at the pull-up bar and press F6. Every arrival is checked on screen: training starts (STOP visible), the meter appears, the shop opens. If a check fails, the macro **pauses and tells you** what to do; it never wanders. After you fix it and resume, it carries on from that phase. The dashboard shows the phase, training time left, throws this cycle, successes and failures, upgrades bought, the cycle number and an estimate of the next shop visit.
+
+Settings (Macro settings → Progression): training time, throws per cycle, max throwing time, wait after a failed throw, what to do when throws keep failing (pause or continue), pause between phases, automatic upgrades on/off, shop visit every N cycles, upgrade priority, max purchases per visit, and Equip-after-buy. Save different setups as profiles.
+
+How upgrades are judged: MacroHub can't read prices (that would need text recognition). A buy button is treated as affordable when it shows the colour you captured. A purchase only counts if the button changes after the click. Each slot is tried at most once per visit, so an unaffordable or unconfirmed one is skipped until the next visit. Upgrades that appear later need their button calibrated.
+
+Not automated: putting caught animals in your pen. That's your choice and isn't reliably detectable.
+
 ### Using your PC while it runs
 Roblox only accepts game input while its window is focused, and it pauses itself when minimized.
 - **Train mode works in the background** (on by default): MacroHub reads the Roblox window even behind other windows. When a prompt appears, it switches to Roblox for about 0.2 s to click, then puts your window and cursor back. You'll see a brief flicker; keystrokes typed in that instant can go to Roblox. Don't minimize Roblox.

@@ -1,3 +1,8 @@
+# MacroHub 4.2
+
+## New in 4.2
+- Throw Food For Animals: **Progression mode**. Trains for a set time, walks to the line, throws a set number of times, buys upgrades in your priority order, walks back to the bar and repeats. Every arrival is checked on screen and it pauses instead of walking blind. Routes are recorded per spawn, and there's a live phase, timer and progress dashboard.
+
 # MacroHub 4.1
 
 ## New in 4.1
