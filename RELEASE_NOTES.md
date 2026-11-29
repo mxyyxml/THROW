@@ -1,3 +1,14 @@
+# MacroHub 5.0
+
+## Redesign
+Reviewed from real screenshots of the running app (rendered by CI) instead of designed blind.
+- New identity: graphite neutrals with a single amber accent, matching the new icon. Small corner radii (4 px on controls, 6 px on panels), no gradients, no glows.
+- New icon: an "M" monogram whose middle stroke is an amber "press" chevron. Exported at 16–256 px, with a thin rim so it stays visible on dark taskbars.
+- Sections and hairline dividers instead of a card around everything. Sentence-case headings instead of upper-case labels.
+- Dashboard: a header with mode and profile, then one status strip with Start / Pause / Restart / Emergency stop. A **Next step** prompt shows only the one setup step still needed. Session numbers are a compact label/value list (tiles are gone), and setup is one line per step with its instructions on hover.
+- Library is a list, and settings are plain sections. Presets moved next to Save. The activity log has search. The duplicate Start button in the sidebar is gone.
+- Fixed: setup labels were clipped behind their buttons, and text in the library and the status line was cut off.
+
 # MacroHub 4.4
 
 ## New in 4.4

@@ -63,7 +63,7 @@ public partial class MainWindow
         row.Children.Add(glyph);
 
         var text = new StackPanel { Margin = new Thickness(0, 0, 24, 0) };
-        var title = new TextBlock();
+        var title = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
         title.Inlines.Add(new System.Windows.Documents.Run(m?.Name ?? lm.Name) { FontWeight = FontWeights.SemiBold });
         var sub = new System.Windows.Documents.Run("   " + (m == null ? "Failed to load" : $"{m.Game} · {string.Join(", ", m.Modes)}"));
         sub.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Muted");

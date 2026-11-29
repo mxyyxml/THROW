@@ -99,7 +99,7 @@ public partial class MainWindow
         var m = _engine.Macro!;
         var t = _engine.StartedAt is { } start ? (_engine.StoppedAt ?? DateTime.Now) - start : TimeSpan.Zero;
         var time = t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
-        StatusSub.Text = $"{m.Modes[_engine.Mode]} mode   ·   session {time}   ·   profile '{_profileName}'";
+        StatusSub.Text = $"{m.Modes[_engine.Mode]} mode  ·  {time}";
     }
 
     IEnumerable<RadioButton> ModeBarButtons() =>

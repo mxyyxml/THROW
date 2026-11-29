@@ -19,7 +19,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
 
     public string Id => "ThrowFoodForAnimals";
     public string Name => "Throw Food For Animals";
-    public string Game => "Throw Food For Animals (Roblox)";
+    public string Game => "Roblox";
     public string Category => "Simulator";
     public string Glyph => "";   // game controller
     public string Description => "PERFECT throws with automatic walk-back from any of the 5 spawns, or AFK training that clicks every x2 bonus.";
