@@ -315,6 +315,9 @@ public class CatalogTests
         Assert.Contains("shop", macro.CanStart(e, 2));                         // upgrades on, shop not calibrated
         c.Set("AutoUpgrade", "0");
         Assert.Null(macro.CanStart(e, 2));
+        c.Set("BarBuyColor", "#20C040");                                       // bar buy button without its menu
+        Assert.Contains("bar menu", macro.CanStart(e, 2));
+        c.Set("BarBuyColor", "");
         c.Set("Spawn", "3");
         Assert.Contains("spawn 4", macro.CanStart(e, 2));                      // routes are per spawn
     }

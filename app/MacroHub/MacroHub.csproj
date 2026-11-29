@@ -12,7 +12,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\MacroHub.ico</ApplicationIcon>
 
-    <Version>4.2.0</Version>
+    <Version>4.3.0</Version>
     <Product>MacroHub</Product>
     <Company>MacroHub</Company>
     <Description>MacroHub - macro library for Roblox games</Description>

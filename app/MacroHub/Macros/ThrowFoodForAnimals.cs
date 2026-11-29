@@ -15,7 +15,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
 {
     const int Spawns = 5, Slots = 4;
 
-    enum Phase { Training, StoppingTraining, MovingToThrowLine, Throwing, MovingToShop, Upgrading, ReturningToTraining }
+    enum Phase { Training, StoppingTraining, MovingToThrowLine, Throwing, MovingToShop, Upgrading, ReturningToTraining, UpgradingBar }
 
     public string Id => "ThrowFoodForAnimals";
     public string Name => "Throw Food For Animals";
@@ -103,6 +103,10 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         new("StartTrainingKey", "Progression", "Start-training key", "E", SettingKind.Key,
             "Pressed at the pull-up bar if training isn't running yet. Empty = don't press anything.", Advanced: true),
         new("ShopKey", "Progression", "Open-shop key", "E", SettingKind.Key, "Pressed at the shop to open it.", Advanced: true),
+        new("AutoBarUpgrade", "Progression", "Buy the next pull-up bar automatically", "1", SettingKind.Bool,
+            "On upgrade cycles, at the bar before training. Needs the bar menu calibrated (Dashboard → Setup)."),
+        new("BarShopKey", "Progression", "Open-bar-menu key", "E", SettingKind.Key,
+            "Pressed at the bar to open the bar menu, unless you calibrated an on-screen button for it.", Advanced: true),
         new("ArrivalTimeoutMs", "Progression", "Max wait for a screen to appear", "5000", Min: 1000, Max: 30000, Unit: "ms",
             Help: "How long to wait for training, the meter or the shop to show before pausing.", Advanced: true),
 
@@ -125,7 +129,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         new("Print4", "Calibration", "", "", SettingKind.Text, Hidden: true),
     }
     // screen points (X, Y, colour) for training/shop checks and buy buttons, and the 3 progression routes per spawn
-    .Concat(new[] { "Stop", "Shop", "Close" }.Concat(Enumerable.Range(1, Slots).Select(i => "Slot" + i))
+    .Concat(new[] { "Stop", "Shop", "Close", "BarOpen", "BarWin", "BarClose", "BarBuy" }.Concat(Enumerable.Range(1, Slots).Select(i => "Slot" + i))
         .SelectMany(p => new[] { new SettingDef(p + "X", "Calibration", "", "", SettingKind.Text, Hidden: true),
                                  new SettingDef(p + "Y", "Calibration", "", "", SettingKind.Text, Hidden: true),
                                  new SettingDef(p + "Color", "Calibration", "", "", SettingKind.Color, Hidden: true) }))
@@ -191,9 +195,17 @@ public sealed class ThrowFoodForAnimals : IGameMacro
                 "With the shop open, hover its close (X) button, then capture.", progression),
         };
         for (int i = 1; i <= Slots; i++)
-            list.Add(Point("slot" + i, "Slot" + i, $"Upgrade buy button {i} (optional)",
+            list.Add(Point("slot" + i, "Slot" + i, $"Food Shop buy button {i} (optional)",
                 $"Open the shop and hover the buy button you want as upgrade {i} while it shows as buyable, then capture. Priority is set in Settings → Upgrade priority.",
                 progression, optional: true));
+        list.Add(Point("barbuy", "BarBuy", "Next bar: buy button (optional)",
+            "Open the bar menu and hover the buy button of the next bar while it shows as buyable, then capture. Leave out to skip bar upgrades.", progression, optional: true));
+        list.Add(Point("barwin", "BarWin", "Bar menu window (optional)",
+            "With the bar menu open, hover a part of it that's always there (e.g. its title), then capture.", progression, optional: true));
+        list.Add(Point("barclose", "BarClose", "Bar menu close button (optional)",
+            "With the bar menu open, hover its close (X) button, then capture.", progression, optional: true));
+        list.Add(Point("baropen", "BarOpen", "Bar menu open button (optional)",
+            "Only if the bar menu opens from an on-screen button: hover that button, then capture. Otherwise the open-bar-menu key is pressed at the bar.", progression, optional: true));
         Calibrations = list;
     }
 
@@ -244,6 +256,8 @@ public sealed class ThrowFoodForAnimals : IGameMacro
                 try { RouteRecorder.Parse(c.Str(r + s)); }
                 catch (Exception ex) { return $"Spawn {s + 1}: {ex.Message}"; }
             }
+            if (c.Bool("AutoBarUpgrade") && c.Str("BarBuyColor") != "" && (c.Str("BarWinColor") == "" || c.Str("BarCloseColor") == ""))
+                return "Calibrate the bar menu window and close button too, or remove the bar buy button.";
             if (c.Bool("AutoUpgrade"))
             {
                 if (c.Str("ShopColor") == "" || c.Str("CloseColor") == "") return "Calibrate the shop window and its close button, or turn off automatic upgrades.";
@@ -706,6 +720,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         Phase.Throwing => "Throwing",
         Phase.MovingToShop => "Walking to the shop",
         Phase.Upgrading => "Buying upgrades",
+        Phase.UpgradingBar => "Upgrading the bar",
         _ => "Walking back to the bar",
     };
 
@@ -724,6 +739,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
             Phase.Throwing => ThrowOnce(e),
             Phase.MovingToShop => GoToShop(e),
             Phase.Upgrading => BuyUpgrades(e),
+            Phase.UpgradingBar => UpgradeBar(e),
             _ => ReturnToBar(e),
         };
         if (next == prev) return;
@@ -736,7 +752,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
                 _cycleOk = 0;
                 _trainStart = DateTime.Now;
             }
-            if (next == Phase.Upgrading) _shopDone = false;
+            if (next is Phase.Upgrading or Phase.UpgradingBar) _shopDone = false;
             _phase = next;
             _phaseStart = DateTime.Now;
         }
@@ -893,35 +909,70 @@ public sealed class ThrowFoodForAnimals : IGameMacro
                 if (bought >= c.Int("MaxPurchasesPerVisit")) break;
                 var slot = "Slot" + n;
                 if (c.Str(slot + "Color") == "") continue;
-                if (!PointVisible(e, slot)) { e.Log(LogLevel.Info, $"Upgrade {n}: not buyable right now, skipped."); continue; }
-                ClickPoint(e, slot);
-                if (!WaitFor(e, () => !PointVisible(e, slot), 1500))
-                {
-                    e.Log(LogLevel.Warning, $"Upgrade {n}: the button didn't change after clicking, so it's not counted. Skipped for this visit.");
-                    continue;
-                }
+                if (!TryBuy(e, slot, $"food shop upgrade {n}")) continue;
                 bought++;
-                lock (_statLock) { _purchases++; _lastUpgrade = $"Upgrade {n} ({DateTime.Now:HH:mm})"; }
-                e.Log(LogLevel.Success, $"Bought upgrade {n}.");
                 if (c.Bool("EquipAfterBuy")) { e.Wait(500); ClickPoint(e, slot); }
                 e.Wait(400);
             }
             _shopDone = true;
             if (bought == 0) e.Log(LogLevel.Info, "No upgrades bought this visit.");
         }
-        for (int i = 0; i < 2 && PointVisible(e, "Shop"); i++)
-        {
-            ClickPoint(e, "Close");
-            WaitFor(e, () => !PointVisible(e, "Shop"), 3000);
-        }
-        return PointVisible(e, "Shop") ? Pause(e, "Couldn't close the shop. Close it yourself and resume.") : Phase.ReturningToTraining;
+        return CloseMenu(e, "Shop", "Close") ? Phase.ReturningToTraining : Pause(e, "Couldn't close the shop. Close it yourself and resume.");
     }
+
+    /// Clicks a buy button if it shows its "buyable" colour; counts it only if the button changes afterwards.
+    bool TryBuy(Engine e, string point, string label)
+    {
+        if (!PointVisible(e, point)) { e.Log(LogLevel.Info, $"{label}: not buyable right now, skipped."); return false; }
+        ClickPoint(e, point);
+        if (!WaitFor(e, () => !PointVisible(e, point), 1500))
+        {
+            e.Log(LogLevel.Warning, $"{label}: the button didn't change after clicking, so it's not counted. Skipped for this visit.");
+            return false;
+        }
+        lock (_statLock) { _purchases++; _lastUpgrade = $"{label} ({DateTime.Now:HH:mm})"; }
+        e.Log(LogLevel.Success, $"Bought {label}.");
+        return true;
+    }
+
+    static bool CloseMenu(Engine e, string window, string close)
+    {
+        for (int i = 0; i < 2 && PointVisible(e, window); i++)
+        {
+            ClickPoint(e, close);
+            WaitFor(e, () => !PointVisible(e, window), 3000);
+        }
+        return !PointVisible(e, window);
+    }
+
+    bool BarUpgradeThisCycle(SettingsStore c) => UpgradeThisCycle && c.Bool("AutoBarUpgrade") && c.Str("BarBuyColor") != "";
 
     /// Walks back to the bar; Train() then confirms arrival by starting training.
     Phase ReturnToBar(Engine e)
     {
         if (!PointVisible(e, "Stop")) ReplayRoute(e, RouteFor(e, "ShopToBar"), null);
-        return Phase.Training;
+        return BarUpgradeThisCycle(e.Cfg) ? Phase.UpgradingBar : Phase.Training;
+    }
+
+    /// At the bar: open the bar menu (on-screen button if calibrated, else the key), buy the next bar
+    /// if it's buyable (it replaces the old one by itself), close the menu, then train.
+    Phase UpgradeBar(Engine e)
+    {
+        var c = e.Cfg;
+        if (!_shopDone)
+        {
+            for (int i = 0; i < 2 && !PointVisible(e, "BarWin"); i++)
+            {
+                if (c.Str("BarOpenColor") != "") ClickPoint(e, "BarOpen");
+                else if (c.Str("BarShopKey") != "") e.Tap(c.Str("BarShopKey"));
+                WaitFor(e, () => PointVisible(e, "BarWin"), c.Int("ArrivalTimeoutMs"));
+            }
+            if (!PointVisible(e, "BarWin"))
+                return Pause(e, $"The bar menu didn't open, so you're probably not at the bar (spawn {SpawnIndex(c) + 1}). Open it yourself and resume.");
+            TryBuy(e, "BarBuy", "next bar");
+            _shopDone = true;
+        }
+        return CloseMenu(e, "BarWin", "BarClose") ? Phase.Training : Pause(e, "Couldn't close the bar menu. Close it yourself and resume.");
     }
 
     IReadOnlyList<Stat> ProgressionStats()   // called under _statLock
@@ -933,7 +984,7 @@ public sealed class ThrowFoodForAnimals : IGameMacro
         int throwsLeft = Math.Max(0, _plan.ThrowTarget - _cycleOk);
         string eta;
         if (!_plan.Upgrades) eta = "Off";
-        else if (_phase is Phase.MovingToShop or Phase.Upgrading) eta = "Now";
+        else if (_phase is Phase.MovingToShop or Phase.Upgrading or Phase.UpgradingBar) eta = "Now";
         else
         {
             // rest of this cycle, plus whole cycles until the next upgrade cycle

@@ -68,7 +68,8 @@ Repeats a full loop: **train → walk to the line → throw → walk to the shop
 Setup (Dashboard → Setup, for each spawn you get):
 1. Calibrate the **meter green zone**, the **training STOP button** and (optional) the **purple x2 prompt**.
 2. Record the four routes for the spawn: walk-back (spawn → line), bar → line, line → shop, shop → bar.
-3. For upgrades: calibrate the **shop window**, its **close button**, and up to 4 **buy buttons**. Capture each one while it shows as buyable. In Macro settings → Progression, set **Upgrade priority** (e.g. `2,1,4`).
+3. For bar upgrades (optional): calibrate the **bar menu**: its window, close button and the next bar's buy button, plus its open button if it opens from an on-screen button (otherwise the open-bar-menu key, default E, is pressed at the bar). On upgrade cycles it buys the next bar at the bar, before training; the new bar replaces the old one automatically.
+4. For food upgrades: calibrate the **shop window**, its **close button**, and up to 4 **buy buttons**. Capture each one while it shows as buyable. In Macro settings → Progression, set **Upgrade priority** (e.g. `2,1,4`).
 
 Then stand at the pull-up bar and press F6. Every arrival is checked on screen: training starts (STOP visible), the meter appears, the shop opens. If a check fails, the macro **pauses and tells you** what to do; it never wanders. After you fix it and resume, it carries on from that phase. The dashboard shows the phase, training time left, throws this cycle, successes and failures, upgrades bought, the cycle number and an estimate of the next shop visit.
 

@@ -1,3 +1,8 @@
+# MacroHub 4.3
+
+## New in 4.3
+- Progression mode also buys the next pull-up bar: on upgrade cycles, at the bar before training. The bar menu opens from a calibrated on-screen button or a key, and the purchase is confirmed by the buy button changing.
+
 # MacroHub 4.2
 
 ## New in 4.2
