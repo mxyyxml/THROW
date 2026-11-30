@@ -49,7 +49,9 @@ public partial class MainWindow
         SideUpdateText.Text = $"Update to {v}";
         _log.Add(LogLevel.Info, "Updates", $"Update available: {_update.Version}.");
 
-        if (startup && _app.Bool("AutoInstallUpdates") && !App.NoAutoUpdate && _engine.State == RunState.Stopped)
+        bool rolledBackFrom = _update.Version == _app.Str("SkipBuild");   // you went back from this one: only install if asked
+        if (rolledBackFrom) UpdateStatus.Text += " You rolled back from this version, so it won't install by itself.";
+        if (startup && _app.Bool("AutoInstallUpdates") && !App.NoAutoUpdate && !rolledBackFrom && _engine.State == RunState.Stopped)
             await InstallUpdate(confirm: false);
         else
             Notify(LogLevel.Info, "Update available", $"MacroHub {v} is ready to install (sidebar or About).", logIt: false);

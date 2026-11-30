@@ -234,6 +234,8 @@ static class AppSettings
         new("RobloxProcess", "Roblox", "Roblox process name", "RobloxPlayerBeta", SettingKind.Text, Advanced: true),
 
         new("LastMacro", "State", "", "", SettingKind.Text, Hidden: true),
+        new("LastBuild", "State", "", "", SettingKind.Text, Hidden: true),   // first start of a new build: refresh Windows' icon cache
+        new("SkipBuild", "State", "", "", SettingKind.Text, Hidden: true),   // a build the user rolled back from: never auto-install it
     };
 
     public static SettingsStore Load()

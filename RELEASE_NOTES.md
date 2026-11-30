@@ -1,3 +1,15 @@
+# MacroHub 6.2
+
+## Fixed
+- **Desktop / taskbar icon still showed the old logo**: Windows caches icons per exe path, so an update in place kept the old picture. The first start of each new version now tells Windows to refresh its icon cache.
+- **Rollback was undone at the next start**: going back to the previous version now remembers the version you left and never auto-installs it again (you can still install it by hand from About). The rejected version is deleted instead of becoming the new "previous version".
+- **Handle leak in background training**: looking up the Roblox window created process objects every 150 ms and never released them. The window is now remembered while it exists, and lookups clean up after themselves.
+- **Logs grew forever**: log and crash files older than 14 days are now deleted at startup (only MacroHub's own files).
+- Switching games while a calibration or route recording was pending left it stranded. That's now blocked with a message.
+
+## Accessibility
+- The sidebar and segmented buttons (mode, spawn, log filter) now show keyboard focus. The icon-only buttons (minimize, maximize, close, restart, clear) have names for screen readers.
+
 # MacroHub 6.1
 
 ## Interface polish (reviewed from screenshots of the running app, two passes)

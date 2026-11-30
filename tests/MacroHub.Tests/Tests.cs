@@ -98,6 +98,23 @@ public class SettingsTests : TempData
     }
 }
 
+public class LogTests : TempData
+{
+    [Fact]
+    public void Old_log_and_crash_files_are_pruned_and_recent_ones_kept()
+    {
+        string F(string n) => Path.Combine(Dir, n);
+        foreach (var n in new[] { "macrohub-2026-01-01.log", "crash-20260101-000000.txt", "macrohub-today.log", "notes.txt" }) File.WriteAllText(F(n), "x");
+        File.SetLastWriteTime(F("macrohub-2026-01-01.log"), DateTime.Now.AddDays(-30));
+        File.SetLastWriteTime(F("crash-20260101-000000.txt"), DateTime.Now.AddDays(-30));
+        File.SetLastWriteTime(F("notes.txt"), DateTime.Now.AddDays(-30));     // not ours: never touched
+        Assert.Equal(2, ActivityLog.PruneOldFiles(Dir, TimeSpan.FromDays(14)));
+        Assert.True(File.Exists(F("macrohub-today.log")));
+        Assert.True(File.Exists(F("notes.txt")));
+        Assert.Equal(0, ActivityLog.PruneOldFiles(Path.Combine(Dir, "missing"), TimeSpan.FromDays(14)));
+    }
+}
+
 public class ProfileTests : TempData
 {
     static readonly SettingDef[] Defs = { new("Delay", "G", "Delay", "100", Min: 0, Max: 1000), new("Mode", "S", "Mode", "0", Hidden: true) };

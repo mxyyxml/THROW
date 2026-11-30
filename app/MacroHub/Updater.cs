@@ -144,18 +144,19 @@ public static class Updater
     {
         try { if (File.Exists(ExePath + ".old")) File.Move(ExePath + ".old", PreviousPath, true); } catch { /* still in use: next start */ }
         try { File.Delete(ExePath + ".new"); } catch { }
+        try { File.Delete(ExePath + ".rolledback"); } catch { }
     }
 
     /// Swaps back to the rollback copy and starts it (without auto-updating straight back). The caller exits.
     public static void RollBack()
     {
         if (!CanRollBack) throw new InvalidOperationException("There's no previous version to go back to.");
-        var bad = ExePath + ".old";
+        var bad = ExePath + ".rolledback";   // deleted on the next start, never offered as "previous"
         if (File.Exists(bad)) File.Delete(bad);
         File.Move(ExePath, bad);
         try { File.Move(PreviousPath, ExePath); }
         catch { File.Move(bad, ExePath); throw; }
-        Process.Start(new ProcessStartInfo(ExePath, $"--after-update {Environment.ProcessId} --no-auto-update") { UseShellExecute = false });
+        Process.Start(new ProcessStartInfo(ExePath, $"--after-update {Environment.ProcessId} --no-auto-update --rolled-back {AppInfo.Build}") { UseShellExecute = false });
     }
 
     public static async Task<string> HashOfSelf()

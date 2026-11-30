@@ -30,9 +30,9 @@
                 </StackPanel>
             </Border>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
-                <Button Style="{StaticResource TitleBtn}" Content="&#xE921;" Click="Min_Click" ToolTip="Minimize"/>
-                <Button x:Name="MaxBtn" Style="{StaticResource TitleBtn}" Content="&#xE922;" Click="Max_Click" ToolTip="Maximize"/>
-                <Button Style="{StaticResource TitleBtn}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Close"/>
+                <Button Style="{StaticResource TitleBtn}" Content="&#xE921;" Click="Min_Click" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
+                <Button x:Name="MaxBtn" Style="{StaticResource TitleBtn}" Content="&#xE922;" Click="Max_Click" ToolTip="Maximize" AutomationProperties.Name="Maximize"/>
+                <Button Style="{StaticResource TitleBtn}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Close" AutomationProperties.Name="Close"/>
             </StackPanel>
         </Grid>
 
@@ -147,7 +147,7 @@
                                                 <TextBlock x:Name="PauseText" Text="Pause"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button x:Name="RestartBtn" Style="{StaticResource BtnGhost}" Click="Restart_Click" Margin="4,0,0,0" ToolTip="Stop and start again with fresh counters">
+                                        <Button x:Name="RestartBtn" Style="{StaticResource BtnGhost}" Click="Restart_Click" Margin="4,0,0,0" ToolTip="Stop and start again with fresh counters" AutomationProperties.Name="Restart">
                                             <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="13"/>
                                         </Button>
                                         <Button x:Name="EmergencyBtn" Style="{StaticResource BtnDanger}" Click="Emergency_Click" Margin="8,0,0,0"

@@ -29,6 +29,8 @@ public partial class App : Application
         _smoke = e.Args.Contains("--smoketest");
         IsSmokeTest = _smoke;
         NoAutoUpdate = e.Args.Contains("--no-auto-update");
+        int rb = Array.IndexOf(e.Args, "--rolled-back");
+        RolledBackFrom = rb >= 0 && rb + 1 < e.Args.Length ? e.Args[rb + 1] : null;
 
         // started by the updater: let the old version exit (and free the single-instance lock) first
         int u = Array.IndexOf(e.Args, "--after-update");
@@ -55,6 +57,13 @@ public partial class App : Application
             Theme.Apply(app);
             _log = new ActivityLog(Dispatcher) { ToFile = app.Bool("LogToFile") && !_smoke };
             Updater.CleanupOld();
+            ActivityLog.PruneOldFiles(Paths.Logs, TimeSpan.FromDays(14));
+            if (RolledBackFrom != null) app.Set("SkipBuild", RolledBackFrom);
+            if (!_smoke && app.Str("LastBuild") != AppInfo.Build)
+            {
+                Native.RefreshShellIcons();   // otherwise Explorer keeps showing the old icon for the same exe path
+                app.Set("LastBuild", AppInfo.Build);
+            }
 
             await splash.Step("Checking components…", 40);
             try { SelfTest.Run(); }
@@ -85,6 +94,7 @@ public partial class App : Application
 
     public static bool IsSmokeTest { get; private set; }
     public static bool NoAutoUpdate { get; private set; }
+    static string? RolledBackFrom;
 
     static bool WaitForExit(int pid)
     {

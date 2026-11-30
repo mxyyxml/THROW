@@ -357,6 +357,7 @@ public partial class MainWindow
                 if (d.Default == "")
                 {
                     var clear = new Button { Content = "", Style = S("BtnGhost"), FontFamily = (System.Windows.Media.FontFamily)FindResource("Icons"), FontSize = 11, Width = 34, Padding = new Thickness(0), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Clear" };
+                    System.Windows.Automation.AutomationProperties.SetName(clear, "Clear " + d.Label);
                     clear.Click += (_, _) => { Set(""); ShowKey(""); };
                     panel.Children.Add(clear);
                 }

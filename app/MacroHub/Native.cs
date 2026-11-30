@@ -94,18 +94,42 @@ public static class Native
         if (h == _lastFg && processName == _lastName) return _lastMatch;
         GetWindowThreadProcessId(h, out var pid);
         bool match;
-        try { match = Process.GetProcessById((int)pid).ProcessName.Equals(processName, StringComparison.OrdinalIgnoreCase); }
+        try { using var p = Process.GetProcessById((int)pid); match = p.ProcessName.Equals(processName, StringComparison.OrdinalIgnoreCase); }
         catch { match = false; }
         _lastFg = h; _lastName = processName; _lastMatch = match;
         return match;
     }
 
+    static IntPtr _found;
+    static uint _foundPid;
+
+    /// The Roblox window. Remembered while it exists, because enumerating processes on every check (every
+    /// 150 ms in background training) was slow and leaked a Process handle each time.
     public static IntPtr FindProcessWindow(string processName)
     {
         var fg = GetForegroundWindow();
-        if (ForegroundIs(processName)) return fg;
-        foreach (var p in Process.GetProcessesByName(processName))
-            if (p.MainWindowHandle != IntPtr.Zero) return p.MainWindowHandle;
-        return IntPtr.Zero;
+        if (ForegroundIs(processName)) { Remember(fg); return fg; }
+        if (_found != IntPtr.Zero && IsWindow(_found) && GetWindowThreadProcessId(_found, out var pid) != 0 && pid == _foundPid) return _found;
+        _found = IntPtr.Zero;
+        var procs = Process.GetProcessesByName(processName);
+        try
+        {
+            foreach (var p in procs)
+                if (p.MainWindowHandle != IntPtr.Zero) { Remember(p.MainWindowHandle); break; }
+        }
+        finally { foreach (var p in procs) p.Dispose(); }
+        return _found;
     }
+
+    static void Remember(IntPtr hwnd)
+    {
+        GetWindowThreadProcessId(hwnd, out var pid);
+        _found = hwnd; _foundPid = pid;
+    }
+
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
+    [DllImport("shell32.dll")] public static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
+
+    /// Tells Explorer to drop cached icons (taskbar, desktop shortcut, Start menu) after the exe's icon changed.
+    public static void RefreshShellIcons() => SHChangeNotify(0x08000000 /* SHCNE_ASSOCCHANGED */, 0, IntPtr.Zero, IntPtr.Zero);
 }

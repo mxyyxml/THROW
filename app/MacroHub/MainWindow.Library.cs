@@ -129,6 +129,7 @@ public partial class MainWindow
     void OpenMacro(IGameMacro m, bool navigate)
     {
         if (_engine.Macro == m) { if (navigate) Navigate(NavDashboard); return; }
+        if (Capturing) { Notify(LogLevel.Warning, "Calibrating", "Finish or cancel the current calibration (or recording) first."); return; }
         if (_engine.State != RunState.Stopped)
         {
             Notify(LogLevel.Warning, "Macro running", $"Stop {_engine.Macro!.Name} before opening another macro.");

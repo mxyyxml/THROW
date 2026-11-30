@@ -55,5 +55,16 @@ public sealed class ActivityLog
 
     public void Clear() => Entries.Clear();
 
+    /// Deletes log and crash files older than `keep`, so the logs folder doesn't grow forever. Returns how many.
+    public static int PruneOldFiles(string dir, TimeSpan keep)
+    {
+        if (!Directory.Exists(dir)) return 0;
+        int n = 0;
+        foreach (var f in Directory.GetFiles(dir, "macrohub-*.log").Concat(Directory.GetFiles(dir, "crash-*.txt")))
+            try { if (File.GetLastWriteTime(f) < DateTime.Now - keep) { File.Delete(f); n++; } }
+            catch { /* in use or read-only: try again next start */ }
+        return n;
+    }
+
     public void Export(string file) => File.WriteAllLines(file, Entries.Select(e => e.Line));
 }
